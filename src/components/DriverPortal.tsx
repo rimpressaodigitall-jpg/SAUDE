@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Truck, Users, MapPin, Calendar, Clock, Bell, CheckCircle2, Phone, Navigation } from 'lucide-react';
 import { Driver, Trip, Patient, ReturnAlert, TripStatus } from '../types';
 import { DriverRoutePlannerMap } from './DriverRoutePlannerMap';
+import { PatientLinkShare } from './PatientLinkShare';
 
 interface DriverPortalProps {
   drivers: Driver[];
@@ -88,6 +89,8 @@ export function DriverPortal({
           </div>
         </div>
       )}
+
+      <PatientLinkShare patients={patients} />
 
       {/* Trips Queue for Driver */}
       <div className="space-y-3">

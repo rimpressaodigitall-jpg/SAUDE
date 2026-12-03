@@ -468,6 +468,7 @@ export function TripModal({ isOpen, onClose, onSave, drivers, patients, tripToEd
                       <option value="Hospital">Hospital</option>
                       <option value="Clínica">Clínica</option>
                       <option value="Posto de Saúde">Posto de Saúde</option>
+                      <option value="Ponto de Apoio">Ponto de Apoio</option>
                       <option value="Laboratório">Laboratório</option>
                       <option value="Residência / Sítio">Residência / Sítio</option>
                       <option value="Outros">Outros</option>

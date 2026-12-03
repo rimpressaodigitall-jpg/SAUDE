@@ -18,6 +18,7 @@ import { DriverPortal } from './components/DriverPortal';
 import { PatientPortal } from './components/PatientPortal';
 import { MaintenancePortal } from './components/MaintenancePortal';
 import { AuthGate } from './components/AuthGate';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { playAlertChime } from './utils/audio';
 
 export default function App() {
@@ -103,6 +104,21 @@ export default function App() {
     };
   }, [soundEnabled, previousAlertsCount]);
 
+  // Check URL params for direct patient link sharing on load
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlRole = params.get('role');
+    const urlCpf = params.get('cpf');
+    if (urlRole === 'patient' && urlCpf) {
+      setCurrentRole('patient');
+      const foundPat = patients.find(p => p.cpf.trim() === urlCpf.trim());
+      if (foundPat) {
+        setAuthenticatedEntityId(foundPat.id);
+        setIsAuthenticated(true);
+      }
+    }
+  }, [patients]);
+
   // CRUD operations
   const handleSavePatient = async (patient: Patient) => {
     try {
@@ -122,11 +138,11 @@ export default function App() {
   };
 
   const handleDeletePatient = async (id: string) => {
+    setPatients(prev => prev.filter(p => p.id !== id));
     try {
       await deleteDoc(doc(db, 'patients', id));
     } catch (e) {
       console.error('Error deleting patient:', e);
-      setPatients(prev => prev.filter(p => p.id !== id));
     }
   };
 
@@ -174,11 +190,11 @@ export default function App() {
   };
 
   const handleDeleteDriver = async (id: string) => {
+    setDrivers(prev => prev.filter(d => d.id !== id));
     try {
       await deleteDoc(doc(db, 'drivers', id));
     } catch (e) {
       console.error('Error deleting driver:', e);
-      setDrivers(prev => prev.filter(d => d.id !== id));
     }
   };
 
@@ -246,11 +262,11 @@ export default function App() {
   };
 
   const handleDeleteSecretary = async (secId: string) => {
+    setSecretaries(prev => prev.filter(s => s.id !== secId));
     try {
       await deleteDoc(doc(db, 'secretaries', secId));
     } catch (e) {
       console.error('Error deleting secretary:', e);
-      setSecretaries(prev => prev.filter(s => s.id !== secId));
     }
   };
 
@@ -372,6 +388,8 @@ export default function App() {
           <p>Sistema de Transporte Fora de Domicílio (TFD) • Sincronização em Tempo Real via Firebase</p>
         </div>
       </footer>
+
+      <OfflineIndicator />
 
     </div>
   );

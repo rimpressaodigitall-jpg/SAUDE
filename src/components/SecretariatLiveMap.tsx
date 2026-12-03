@@ -30,6 +30,7 @@ export function SecretariatLiveMap({ trips, drivers, patients, selectedDate }: S
       case 'Hospital': return '🏥';
       case 'Clínica': return '🏨';
       case 'Posto de Saúde': return '🩺';
+      case 'Ponto de Apoio': return '🏠';
       case 'Laboratório': return '🔬';
       case 'Residência / Sítio': return '🏠';
       default: return '📍';
@@ -58,9 +59,9 @@ export function SecretariatLiveMap({ trips, drivers, patients, selectedDate }: S
     // Add Inhapi Secretariat Marker
     const inhapiIcon = L.divIcon({
       className: 'custom-div-icon',
-      html: `<div style="background-color: #1e3a8a; color: white; padding: 4px 8px; border-radius: 8px; font-weight: bold; font-size: 11px; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3); white-space: nowrap;">🏥 SMS Inhapi (Sede)</div>`,
-      iconSize: [110, 30],
-      iconAnchor: [55, 15]
+      html: `<div style="background-color: #1e3a8a; color: white; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; border: 2px solid white; box-shadow: 0 1px 3px rgba(0,0,0,0.3);" title="SMS Inhapi (Sede)">🏥</div>`,
+      iconSize: [28, 28],
+      iconAnchor: [14, 14]
     });
     L.marker([-9.3245, -37.7680], { icon: inhapiIcon }).addTo(map)
       .bindPopup('<b>Secretaria Municipal de Saúde de Inhapi - AL</b>');
@@ -72,9 +73,9 @@ export function SecretariatLiveMap({ trips, drivers, patients, selectedDate }: S
         const emoji = getVehicleEmoji(driver.vehicle);
         const driverIcon = L.divIcon({
           className: 'custom-div-icon',
-          html: `<div style="background-color: #d97706; color: white; padding: 4px 8px; border-radius: 8px; font-weight: bold; font-size: 11px; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3); white-space: nowrap;">${emoji} ${driver.name} (${activeTrip ? activeTrip.status : 'Ativo'})</div>`,
-          iconSize: [180, 30],
-          iconAnchor: [90, 15]
+          html: `<div style="background-color: #d97706; color: white; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; border: 2px solid white; box-shadow: 0 1px 3px rgba(0,0,0,0.3);" title="${driver.name} (${activeTrip ? activeTrip.status : 'Ativo'})">${emoji}</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
         });
         L.marker([driver.currentLat, driver.currentLng], { icon: driverIcon }).addTo(map)
           .bindPopup(`<b>Motorista:</b> ${driver.name}<br><b>Veículo:</b> ${driver.vehicle}<br><b>Placa:</b> ${driver.licensePlate}<br><b>Destino:</b> ${activeTrip ? activeTrip.destination : 'Sem viagem ativa'}`);
@@ -86,9 +87,9 @@ export function SecretariatLiveMap({ trips, drivers, patients, selectedDate }: S
       if (trip.destinationLat && trip.destinationLng) {
         const destIcon = L.divIcon({
           className: 'custom-div-icon',
-          html: `<div style="background-color: #4f46e5; color: white; padding: 4px 8px; border-radius: 8px; font-weight: bold; font-size: 11px; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3); white-space: nowrap;">🏥 ${trip.destination.split(' - ')[0]}</div>`,
-          iconSize: [140, 30],
-          iconAnchor: [70, 15]
+          html: `<div style="background-color: #4f46e5; color: white; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; border: 2px solid white; box-shadow: 0 1px 3px rgba(0,0,0,0.3);" title="${trip.destination}">🏥</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
         });
         L.marker([trip.destinationLat, trip.destinationLng], { icon: destIcon }).addTo(map)
           .bindPopup(`<b>Destino TFD:</b> ${trip.destination}<br><b>Especialidade:</b> ${trip.specialtyOrReason}`);
@@ -102,9 +103,9 @@ export function SecretariatLiveMap({ trips, drivers, patients, selectedDate }: S
           const locEmoji = getLocationEmoji(wp.locationType);
           const wpIcon = L.divIcon({
             className: 'custom-div-icon',
-            html: `<div style="background-color: #059669; color: white; padding: 2px 6px; border-radius: 6px; font-weight: bold; font-size: 10px; border: 1px solid white; box-shadow: 0 1px 3px rgba(0,0,0,0.3); white-space: nowrap;">${locEmoji} [${wp.locationType || 'Parada'}] ${wp.label}</div>`,
-            iconSize: [150, 26],
-            iconAnchor: [75, 13]
+            html: `<div style="background-color: #059669; color: white; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; border: 1.5px solid white; box-shadow: 0 1px 2px rgba(0,0,0,0.3);" title="#${idx + 1}: ${wp.label}">${locEmoji}</div>`,
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
           });
           L.marker([wp.lat, wp.lng], { icon: wpIcon }).addTo(map)
             .bindPopup(`<b>Parada #${idx + 1} (${wp.locationType || 'Local'})</b><br>${wp.label}`);

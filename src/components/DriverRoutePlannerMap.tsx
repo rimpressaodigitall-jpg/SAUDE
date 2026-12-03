@@ -17,14 +17,21 @@ export function DriverRoutePlannerMap({ trip, driver, patients, onSaveRoute, onC
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
 
-  const [waypoints, setWaypoints] = useState<Array<{ lat: number; lng: number; label: string; locationType?: string }>>(
-    trip.routeWaypoints || [
+  const [waypoints, setWaypoints] = useState<Array<{ lat: number; lng: number; label: string; locationType?: string }>>(() => {
+    if (trip.routeWaypoints && trip.routeWaypoints.length > 0) {
+      return trip.routeWaypoints;
+    }
+    return [
       { lat: -9.3245, lng: -37.7680, label: 'Saída SMS Inhapi', locationType: 'Secretaria' },
-      { lat: trip.destinationLat || -9.6658, lng: trip.destinationLng || -35.7350, label: trip.destination, locationType: 'Hospital' }
-    ]
-  );
+      { lat: -9.5715, lng: -36.7820, label: 'Ponto de Apoio (Base TFD)', locationType: 'Ponto de Apoio' },
+      { lat: trip.destinationLat || -9.6658, lng: trip.destinationLng || -35.7350, label: trip.destination, locationType: 'Hospital' },
+      { lat: -9.5715, lng: -36.7820, label: 'Retorno Ponto de Apoio', locationType: 'Ponto de Apoio' },
+      { lat: -9.3245, lng: -37.7680, label: 'Retorno SMS Inhapi', locationType: 'Secretaria' }
+    ];
+  });
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [currentGpsPos, setCurrentGpsPos] = useState<{ lat: number; lng: number } | null>(null);
+  const [routeStats, setRouteStats] = useState<{ distanceKm: string; durationMinutes: number } | null>(null);
 
   // Modal form state for saving a location
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -32,6 +39,117 @@ export function DriverRoutePlannerMap({ trip, driver, patients, onSaveRoute, onC
   const [pendingLng, setPendingLng] = useState<number | null>(null);
   const [locationName, setLocationName] = useState('');
   const [locationType, setLocationType] = useState('Hospital');
+
+  // Fetch OSRM multi-leg road route geometry with distinct segment colors
+  useEffect(() => {
+    let isMounted = true;
+    async function fetchMultiLegRoutes() {
+      if (waypoints.length < 2) return;
+      try {
+        const map = mapInstanceRef.current;
+        if (!map) return;
+
+        // Clear existing polylines
+        map.eachLayer(layer => {
+          if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) {
+            map.removeLayer(layer);
+          }
+        });
+
+        let totalDistance = 0;
+        let totalDuration = 0;
+        const segmentColors = ['#2563eb', '#059669', '#d97706', '#9333ea', '#dc2626', '#0284c7', '#16a34a', '#ca8a04'];
+
+        for (let i = 0; i < waypoints.length - 1; i++) {
+          const p1 = waypoints[i];
+          const p2 = waypoints[i + 1];
+          const color = segmentColors[i % segmentColors.length];
+
+          try {
+            const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${p1.lng},${p1.lat};${p2.lng},${p2.lat}?overview=full&geometries=geojson`);
+            if (res.ok) {
+              const data = await res.json();
+              if (data.routes && data.routes.length > 0) {
+                const route = data.routes[0];
+                totalDistance += route.distance;
+                totalDuration += route.duration;
+                const latLngs = route.geometry.coordinates.map((c: [number, number]) => [c[1], c[0]] as [number, number]);
+                L.polyline(latLngs, { color, weight: 6, opacity: 0.9 }).addTo(map)
+                  .bindTooltip(`Trecho ${i + 1} ➔ ${i + 2} (${(route.distance / 1000).toFixed(1)} km)`, { sticky: true });
+                continue;
+              }
+            }
+          } catch {
+            // fallback
+          }
+
+          // Fallback straight line leg
+          const latLngs: Array<[number, number]> = [[p1.lat, p1.lng], [p2.lat, p2.lng]];
+          L.polyline(latLngs, { color, weight: 6, opacity: 0.85, dashArray: '4, 4' }).addTo(map);
+          const dist = Math.hypot(p2.lat - p1.lat, p2.lng - p1.lng) * 111;
+          totalDistance += dist * 1000;
+          totalDuration += dist * 60;
+        }
+
+        if (isMounted) {
+          setRouteStats({
+            distanceKm: (totalDistance / 1000).toFixed(1),
+            durationMinutes: Math.round(totalDuration / 60)
+          });
+        }
+      } catch (e) {
+        console.warn('Multi-leg routing error:', e);
+      }
+    }
+    fetchMultiLegRoutes();
+    return () => { isMounted = false; };
+  }, [waypoints]);
+
+  const handleOptimizeRoute = () => {
+    if (waypoints.length < 2) {
+      alert('Adicione pelo menos a saída e o destino para otimizar.');
+      return;
+    }
+    const start = waypoints[0]; // Saída SMS Inhapi
+    
+    // Define or find Ponto de Apoio (Support Base / Hub)
+    const existingApoio = waypoints.find(w => w.label.toLowerCase().includes('apoio') || w.locationType === 'Ponto de Apoio');
+    const apoio = existingApoio || { lat: -9.5715, lng: -36.7820, label: 'Ponto de Apoio (Base TFD)', locationType: 'Ponto de Apoio' };
+
+    // All intermediate destinations (excluding start and any existing apoio stops)
+    const destinations = waypoints.filter((w, idx) => idx !== 0 && !w.label.toLowerCase().includes('apoio'));
+
+    // Nearest neighbor sequencing starting from Ponto de Apoio
+    const optimizedMiddle = [];
+    let current = apoio;
+    let remaining = [...destinations];
+
+    while (remaining.length > 0) {
+      let nearestIdx = 0;
+      let minDist = Infinity;
+      remaining.forEach((wp, idx) => {
+        const dist = Math.hypot(wp.lat - current.lat, wp.lng - current.lng);
+        if (dist < minDist) {
+          minDist = dist;
+          nearestIdx = idx;
+        }
+      });
+      current = remaining[nearestIdx];
+      optimizedMiddle.push(current);
+      remaining.splice(nearestIdx, 1);
+    }
+
+    const returnApoio = { ...apoio, label: 'Retorno ao Ponto de Apoio' };
+    const finalReturn = waypoints[waypoints.length - 1] || start;
+
+    // Sequence: Start -> Ponto de Apoio (1st stop) -> Patient Destinations -> Return Ponto de Apoio -> Final
+    const optimized = [start, apoio, ...optimizedMiddle, returnApoio, finalReturn];
+
+    setWaypoints(optimized);
+    const dest = optimized[optimized.length - 1];
+    onSaveRoute(trip.id, optimized, dest?.lat, dest?.lng);
+    alert('✨ Rota otimizada com Ponto de Apoio como 1ª parada, distribuição eficiente e Retorno obrigatório ao Ponto de Apoio!');
+  };
 
   // Automatically fetch GPS position & watch position to push to Firebase in real-time
   useEffect(() => {
@@ -98,9 +216,9 @@ export function DriverRoutePlannerMap({ trip, driver, patients, onSaveRoute, onC
     if (currentGpsPos) {
       const gpsIcon = L.divIcon({
         className: 'custom-div-icon',
-        html: `<div style="background-color: #059669; color: white; padding: 4px 8px; border-radius: 8px; font-weight: bold; font-size: 11px; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3); white-space: nowrap;">🚐 Você (${driver.name})</div>`,
-        iconSize: [140, 30],
-        iconAnchor: [70, 15]
+        html: `<div style="background-color: #059669; color: white; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; border: 2px solid white; box-shadow: 0 1px 3px rgba(0,0,0,0.3);" title="Você (${driver.name})">🚐</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
       });
       L.marker([currentGpsPos.lat, currentGpsPos.lng], { icon: gpsIcon }).addTo(map)
         .bindPopup(`<b>Sua Posição GPS Atual</b><br>Motorista: ${driver.name}<br>Veículo: ${driver.vehicle}`);
@@ -109,18 +227,13 @@ export function DriverRoutePlannerMap({ trip, driver, patients, onSaveRoute, onC
     waypoints.forEach((wp, idx) => {
       const icon = L.divIcon({
         className: 'custom-div-icon',
-        html: `<div style="background-color: #2563eb; color: white; padding: 4px 8px; border-radius: 8px; font-weight: bold; font-size: 11px; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3); white-space: nowrap;">📍 #${idx + 1}: [${wp.locationType || 'Local'}] ${wp.label}</div>`,
-        iconSize: [180, 30],
-        iconAnchor: [90, 15]
+        html: `<div style="background-color: #2563eb; color: white; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: bold; border: 2px solid white; box-shadow: 0 1px 3px rgba(0,0,0,0.3);" title="${idx + 1}. ${wp.label}">${idx + 1}</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
       });
       L.marker([wp.lat, wp.lng], { icon }).addTo(map)
-        .bindPopup(`<b>Ponto #${idx + 1}</b><br><b>Tipo:</b> ${wp.locationType || 'Local'}<br>${wp.label}<br>Lat: ${wp.lat.toFixed(4)}, Lng: ${wp.lng.toFixed(4)}`);
+        .bindPopup(`<b>Parada #${idx + 1}</b><br><b>Tipo:</b> ${wp.locationType || 'Local'}<br>${wp.label}<br>Lat: ${wp.lat.toFixed(4)}, Lng: ${wp.lng.toFixed(4)}`);
     });
-
-    if (waypoints.length > 1) {
-      const latLngs = waypoints.map(wp => [wp.lat, wp.lng] as [number, number]);
-      L.polyline(latLngs, { color: '#2563eb', weight: 5, opacity: 0.8 }).addTo(map);
-    }
 
     setTimeout(() => {
       map.invalidateSize();
@@ -194,21 +307,6 @@ export function DriverRoutePlannerMap({ trip, driver, patients, onSaveRoute, onC
     window.open(url, '_blank');
   };
 
-  const handleOptimizeRoute = () => {
-    // Reorder waypoints intelligently (e.g. start -> nearest points -> destination)
-    if (waypoints.length <= 2) {
-      alert('Rota já está otimizada!');
-      return;
-    }
-    const start = waypoints[0];
-    const end = waypoints[waypoints.length - 1];
-    const middle = waypoints.slice(1, waypoints.length - 1).sort((a, b) => a.lat - b.lat);
-    const optimized = [start, ...middle, end];
-    setWaypoints(optimized);
-    onSaveRoute(trip.id, optimized, end.lat, end.lng);
-    alert('✨ Rota otimizada automaticamente para menor consumo de combustível e tempo de trajeto!');
-  };
-
   return (
     <div className="fixed inset-0 z-50 bg-slate-900 flex flex-col font-['Inter',sans-serif]">
       
@@ -226,6 +324,13 @@ export function DriverRoutePlannerMap({ trip, driver, patients, onSaveRoute, onC
             <h3 className="font-bold text-xs sm:text-sm text-amber-400">🧭 GPS & Rota • {trip.destination}</h3>
             <p className="text-[10px] text-slate-400">Motorista: {driver.name} ({driver.vehicle})</p>
           </div>
+          {routeStats && (
+            <div className="bg-blue-950 px-3 py-1.5 rounded-xl border border-blue-700/60 text-xs font-bold text-emerald-300 hidden sm:flex items-center gap-2">
+              <span>🛣️ {routeStats.distanceKm} km</span>
+              <span>•</span>
+              <span>⏱️ {Math.floor(routeStats.durationMinutes / 60)}h {routeStats.durationMinutes % 60}m</span>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -333,6 +438,7 @@ export function DriverRoutePlannerMap({ trip, driver, patients, onSaveRoute, onC
                   <option value="Hospital">Hospital</option>
                   <option value="Clínica">Clínica</option>
                   <option value="Posto de Saúde">Posto de Saúde</option>
+                  <option value="Ponto de Apoio">Ponto de Apoio</option>
                   <option value="Laboratório">Laboratório</option>
                   <option value="Residência / Sítio">Residência / Sítio</option>
                   <option value="Outros">Outros</option>

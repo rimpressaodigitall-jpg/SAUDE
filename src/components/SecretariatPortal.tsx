@@ -6,6 +6,7 @@ import {
 import { Patient, Driver, Trip, ReturnAlert, SecretariatUser, TripStatus } from '../types';
 import { PatientModal, TripModal, DriverModal } from './Modals';
 import { SecretariatLiveMap } from './SecretariatLiveMap';
+import { PatientLinkShare } from './PatientLinkShare';
 
 interface SecretariatPortalProps {
   patients: Patient[];
@@ -429,6 +430,7 @@ export function SecretariatPortal({
       {/* TAB 2: PATIENTS */}
       {activeTab === 'patients' && (
         <div className="space-y-3">
+          <PatientLinkShare patients={patients} />
           <div className="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="relative flex-1 w-full sm:w-72">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3" />
