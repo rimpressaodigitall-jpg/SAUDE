@@ -48,28 +48,45 @@ export function Header({
   const roleInfo = getAssignedFunctionDisplay();
 
   return (
-    <header className="bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-900 text-white shadow-lg sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-4 py-3 flex flex-col md:flex-row items-center justify-between gap-4">
+    <header className="bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-900 text-white shadow-md sticky top-0 z-50">
+      <div className="max-w-7xl mx-auto px-3 py-1.5 sm:px-4 sm:py-2.5 flex flex-col md:flex-row items-center justify-between gap-1.5 sm:gap-4">
         
         {/* Institutional Branding */}
-        <div className="flex items-center gap-3">
-          <div className="bg-white/10 p-2.5 rounded-xl border border-white/20 flex items-center justify-center">
-            <HeartPulse className="w-8 h-8 text-emerald-400 animate-pulse" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="bg-emerald-600/90 text-emerald-100 text-xs px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider">
-                Prefeitura de Inhapi - AL
-              </span>
-              <span className="text-xs text-blue-200">Gestão 2025/2028</span>
+        <div className="flex items-center gap-2 sm:gap-3 w-full md:w-auto justify-between md:justify-start">
+          <div className="flex items-center gap-2">
+            <div className="bg-white/10 p-1.5 sm:p-2.5 rounded-lg sm:rounded-xl border border-white/20 flex items-center justify-center">
+              <HeartPulse className="w-5 h-5 sm:w-8 sm:h-8 text-emerald-400 animate-pulse" />
             </div>
-            <h1 className="text-xl font-bold tracking-tight">TFD Inhapi • Transporte da Saúde</h1>
-            <p className="text-xs text-blue-200">Secretaria Municipal de Saúde • Viagens Médicas em Tempo Real</p>
+            <div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="bg-emerald-600/90 text-emerald-150 text-[10px] sm:text-xs px-1.5 py-0.2 rounded-full font-semibold uppercase tracking-wider">
+                  Inhapi - AL
+                </span>
+                <span className="text-[10px] sm:text-xs text-blue-200 hidden sm:inline">Gestão 2025/2028</span>
+              </div>
+              <h1 className="text-sm sm:text-xl font-bold tracking-tight leading-tight">TFD Inhapi • Saúde</h1>
+              <p className="text-[10px] sm:text-xs text-blue-200 hidden sm:block">Secretaria Municipal de Saúde • Viagens Médicas em Tempo Real</p>
+            </div>
+          </div>
+
+          {/* Mobile Audio toggle button */}
+          <div className="flex md:hidden items-center">
+            <button
+              onClick={() => setSoundEnabled(!soundEnabled)}
+              title={soundEnabled ? 'Som de alertas ativado' : 'Som de alertas silenciado'}
+              className={`p-1.5 rounded-lg border transition-all ${
+                soundEnabled
+                  ? 'bg-emerald-600/20 border-emerald-500/40 text-emerald-300'
+                  : 'bg-slate-800 border-slate-700 text-slate-400'
+              }`}
+            >
+              {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            </button>
           </div>
         </div>
 
-        {/* Assigned Function Name Badge & Audio Toggle */}
-        <div className="flex flex-wrap items-center gap-3">
+        {/* Assigned Function Name Badge & Audio Toggle (Desktop) */}
+        <div className="hidden md:flex flex-wrap items-center gap-3">
           
           {/* Assigned Role Function Badge */}
           <div className="bg-blue-950/90 px-4 py-2.5 rounded-xl border border-blue-700/60 flex items-center gap-2 text-xs font-bold text-white shadow">
@@ -91,6 +108,15 @@ export function Header({
           </button>
 
         </div>
+
+        {/* Mobile assigned badge row */}
+        <div className="flex md:hidden w-full items-center justify-between bg-blue-950/80 px-2.5 py-1 rounded-md border border-blue-800/60 text-[11px] font-semibold text-white">
+          <div className="flex items-center gap-1.5 truncate">
+            {roleInfo.icon}
+            <span className="truncate">{roleInfo.name}</span>
+          </div>
+        </div>
+
       </div>
     </header>
   );
