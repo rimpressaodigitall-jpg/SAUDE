@@ -1,0 +1,115 @@
+{
+  "entities": {
+    "Patient": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "cpf": { "type": "string", "maxLength": 14 },
+        "cns": { "type": "string", "maxLength": 25 },
+        "birthDate": { "type": "string" },
+        "phone": { "type": "string", "maxLength": 20 },
+        "companion": { "type": "string", "maxLength": 100 },
+        "accessibilityNotes": { "type": "string", "maxLength": 300 },
+        "address": {
+          "type": "object",
+          "properties": {
+            "street": { "type": "string", "maxLength": 100 },
+            "number": { "type": "string", "maxLength": 20 },
+            "neighborhood": { "type": "string", "maxLength": 60 },
+            "villageOrSítio": { "type": "string", "maxLength": 60 },
+            "reference": { "type": "string", "maxLength": 150 },
+            "city": { "type": "string", "maxLength": 50 }
+          },
+          "required": ["street", "neighborhood", "city"]
+        }
+      },
+      "required": ["fullName", "cpf", "phone"]
+    },
+    "Driver": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "vehicle": { "type": "string", "maxLength": 60 },
+        "licensePlate": { "type": "string", "maxLength": 15 },
+        "active": { "type": "boolean" }
+      },
+      "required": ["name", "phone", "vehicle"]
+    },
+    "Trip": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "departureLocation": { "type": "string", "maxLength": 120 },
+        "stopPoints": { "type": "string", "maxLength": 200 },
+        "destination": { "type": "string", "maxLength": 120 },
+        "specialtyOrReason": { "type": "string", "maxLength": 100 },
+        "driverId": { "type": "string" },
+        "status": { "type": "string", "maxLength": 30 },
+        "patientIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["date", "time", "departureLocation", "destination"]
+    },
+    "TripPatientStatus": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "tripId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "status": { "type": "string", "maxLength": 30 },
+        "consultationFinished": { "type": "boolean" },
+        "consultationFinishedAt": { "type": "string" },
+        "consultationObservation": { "type": "string", "maxLength": 250 }
+      },
+      "required": ["tripId", "patientId", "status"]
+    },
+    "ReturnAlert": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "tripId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "patientName": { "type": "string", "maxLength": 120 },
+        "timestamp": { "type": "string" },
+        "observation": { "type": "string", "maxLength": 250 },
+        "status": { "type": "string", "maxLength": 20 },
+        "driverId": { "type": "string" }
+      },
+      "required": ["tripId", "patientId", "patientName", "timestamp"]
+    }
+  },
+  "firestore": {
+    "patients": {
+      "schema": "Patient",
+      "read": "request.auth != null",
+      "write": "request.auth != null"
+    },
+    "drivers": {
+      "schema": "Driver",
+      "read": "request.auth != null",
+      "write": "request.auth != null"
+    },
+    "trips": {
+      "schema": "Trip",
+      "read": "request.auth != null",
+      "write": "request.auth != null"
+    },
+    "trip_patients": {
+      "schema": "TripPatientStatus",
+      "read": "request.auth != null",
+      "write": "request.auth != null"
+    },
+    "return_alerts": {
+      "schema": "ReturnAlert",
+      "read": "request.auth != null",
+      "write": "request.auth != null"
+    }
+  }
+}

@@ -1,0 +1,668 @@
+import React, { useState } from 'react';
+import { X, User, MapPin, Phone, FileText, Calendar, Clock, Truck } from 'lucide-react';
+import { Patient, Trip, Driver } from '../types';
+
+interface PatientModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSave: (patient: Patient) => void;
+  patientToEdit?: Patient | null;
+}
+
+export function PatientModal({ isOpen, onClose, onSave, patientToEdit }: PatientModalProps) {
+  const [formData, setFormData] = useState<Patient>(
+    patientToEdit || {
+      id: `pat-${Date.now()}`,
+      fullName: '',
+      cpf: '',
+      cns: '',
+      birthDate: '',
+      phone: '',
+      companion: '',
+      accessibilityNotes: '',
+      address: {
+        street: '',
+        number: '',
+        neighborhood: 'Centro',
+        villageOrSítio: 'Sede Urbana',
+        reference: '',
+        city: 'Inhapi - AL'
+      }
+    }
+  );
+
+  React.useEffect(() => {
+    if (patientToEdit) {
+      setFormData(patientToEdit);
+    } else {
+      setFormData({
+        id: `pat-${Date.now()}`,
+        fullName: '',
+        cpf: '',
+        cns: '',
+        birthDate: '',
+        phone: '',
+        companion: '',
+        accessibilityNotes: '',
+        address: {
+          street: '',
+          number: '',
+          neighborhood: 'Centro',
+          villageOrSítio: 'Sede Urbana',
+          reference: '',
+          city: 'Inhapi - AL'
+        }
+      });
+    }
+  }, [patientToEdit, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave(formData);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-100 my-8">
+        <div className="bg-blue-900 text-white px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <User className="w-5 h-5 text-emerald-400" />
+            <h3 className="font-bold text-lg">{patientToEdit ? 'Editar Paciente (TFD)' : 'Cadastrar Novo Paciente (TFD)'}</h3>
+          </div>
+          <button onClick={onClose} className="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/10">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Nome Completo *</label>
+              <input
+                type="text"
+                required
+                value={formData.fullName}
+                onChange={e => setFormData({ ...formData, fullName: e.target.value })}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                placeholder="Ex: Maria da Conceição"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">CPF * (Senha de Acesso do Paciente)</label>
+              <input
+                type="text"
+                required
+                value={formData.cpf}
+                onChange={e => setFormData({ ...formData, cpf: e.target.value })}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                placeholder="000.000.000-00"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">CNS (Cartão do SUS)</label>
+              <input
+                type="text"
+                value={formData.cns}
+                onChange={e => setFormData({ ...formData, cns: e.target.value })}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                placeholder="000 0000 0000 0000"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Data de Nascimento</label>
+              <input
+                type="date"
+                value={formData.birthDate}
+                onChange={e => setFormData({ ...formData, birthDate: e.target.value })}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Telefone / WhatsApp *</label>
+              <input
+                type="text"
+                required
+                value={formData.phone}
+                onChange={e => setFormData({ ...formData, phone: e.target.value })}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                placeholder="(82) 99999-9999"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Acompanhante (Se houver)</label>
+              <input
+                type="text"
+                value={formData.companion}
+                onChange={e => setFormData({ ...formData, companion: e.target.value })}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                placeholder="Nome do acompanhante"
+              />
+            </div>
+          </div>
+
+          <div className="border-t pt-4 mt-4">
+            <h4 className="text-xs font-bold text-blue-900 uppercase tracking-wide mb-3 flex items-center gap-1.5">
+              <MapPin className="w-4 h-4 text-emerald-600" /> Endereço em Inhapi - AL (Urbana ou Rural)
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Logradouro / Rua</label>
+                <input
+                  type="text"
+                  value={formData.address.street}
+                  onChange={e => setFormData({ ...formData, address: { ...formData.address, street: e.target.value } })}
+                  className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                  placeholder="Ex: Rua da Matriz ou Sítio Caiçara"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Número</label>
+                <input
+                  type="text"
+                  value={formData.address.number}
+                  onChange={e => setFormData({ ...formData, address: { ...formData.address, number: e.target.value } })}
+                  className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                  placeholder="S/N ou 142"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Bairro / Zona</label>
+                <input
+                  type="text"
+                  value={formData.address.neighborhood}
+                  onChange={e => setFormData({ ...formData, address: { ...formData.address, neighborhood: e.target.value } })}
+                  className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                  placeholder="Ex: Centro, Zona Rural"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Sítio / Povoado</label>
+                <input
+                  type="text"
+                  value={formData.address.villageOrSítio}
+                  onChange={e => setFormData({ ...formData, address: { ...formData.address, villageOrSítio: e.target.value } })}
+                  className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                  placeholder="Ex: Sítio Caiçara, Povoado Leite"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Município</label>
+                <input
+                  type="text"
+                  disabled
+                  value={formData.address.city}
+                  className="w-full px-3 py-2 border bg-slate-100 rounded-xl text-sm text-slate-600"
+                />
+              </div>
+            </div>
+            <div className="mt-3">
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Ponto de Referência</label>
+              <input
+                type="text"
+                value={formData.address.reference}
+                onChange={e => setFormData({ ...formData, address: { ...formData.address, reference: e.target.value } })}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                placeholder="Ex: Próximo à caixa d'água comunitária"
+              />
+            </div>
+          </div>
+
+          <div className="border-t pt-4 mt-4">
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Observações de Acessibilidade / Saúde</label>
+            <textarea
+              rows={2}
+              value={formData.accessibilityNotes}
+              onChange={e => setFormData({ ...formData, accessibilityNotes: e.target.value })}
+              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+              placeholder="Ex: Cadeirante, idoso com bengala, em jejum, prioridade..."
+            />
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 border rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow"
+            >
+              Salvar Paciente
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+interface TripModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSave: (trip: Trip) => void;
+  drivers: Driver[];
+  patients: Patient[];
+  tripToEdit?: Trip | null;
+}
+
+export function TripModal({ isOpen, onClose, onSave, drivers, patients, tripToEdit }: TripModalProps) {
+  const [formData, setFormData] = useState<Trip>(
+    tripToEdit || {
+      id: `trip-${Date.now()}`,
+      date: new Date().toISOString().split('T')[0],
+      time: '04:00',
+      departureLocation: 'Secretaria Municipal de Saúde de Inhapi',
+      stopPoints: 'Posto de Saúde Central',
+      destination: 'Maceió - AL (HU / HGE / Centros)',
+      specialtyOrReason: 'Consulta / Exames Especializados',
+      driverId: drivers[0]?.id || '',
+      status: 'scheduled',
+      patientIds: []
+    }
+  );
+
+  React.useEffect(() => {
+    if (tripToEdit) {
+      setFormData(tripToEdit);
+    } else {
+      setFormData({
+        id: `trip-${Date.now()}`,
+        date: new Date().toISOString().split('T')[0],
+        time: '04:00',
+        departureLocation: 'Secretaria Municipal de Saúde de Inhapi',
+        stopPoints: 'Posto de Saúde Central',
+        destination: 'Maceió - AL (HU / HGE / Centros)',
+        specialtyOrReason: 'Consulta / Exames Especializados',
+        driverId: drivers[0]?.id || '',
+        status: 'scheduled',
+        patientIds: []
+      });
+    }
+  }, [tripToEdit, isOpen, drivers]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave(formData);
+    onClose();
+  };
+
+  const togglePatientSelection = (patientId: string) => {
+    const exists = formData.patientIds.includes(patientId);
+    if (exists) {
+      setFormData({ ...formData, patientIds: formData.patientIds.filter(id => id !== patientId) });
+    } else {
+      setFormData({ ...formData, patientIds: [...formData.patientIds, patientId] });
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-100 my-8">
+        <div className="bg-blue-900 text-white px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Truck className="w-5 h-5 text-amber-300" />
+            <h3 className="font-bold text-lg">{tripToEdit ? 'Editar Viagem / Escala TFD' : 'Agendar Nova Viagem TFD'}</h3>
+          </div>
+          <button onClick={onClose} className="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/10">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Data da Viagem *</label>
+              <input
+                type="date"
+                required
+                value={formData.date}
+                onChange={e => setFormData({ ...formData, date: e.target.value })}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Horário de Saída *</label>
+              <input
+                type="time"
+                required
+                value={formData.time}
+                onChange={e => setFormData({ ...formData, time: e.target.value })}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Local de Partida *</label>
+              <input
+                type="text"
+                required
+                value={formData.departureLocation}
+                onChange={e => setFormData({ ...formData, departureLocation: e.target.value })}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                placeholder="Ex: Secretaria Municipal de Saúde"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Pontos de Parada Intermediários</label>
+              <input
+                type="text"
+                value={formData.stopPoints}
+                onChange={e => setFormData({ ...formData, stopPoints: e.target.value })}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                placeholder="Ex: Povoado Leite, Posto Fiscal"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Destino / Hospital / Clínica *</label>
+              <input
+                type="text"
+                required
+                value={formData.destination}
+                onChange={e => setFormData({ ...formData, destination: e.target.value })}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                placeholder="Ex: Hospital Universitário - Maceió / AL"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Especialidade / Motivo *</label>
+              <input
+                type="text"
+                required
+                value={formData.specialtyOrReason}
+                onChange={e => setFormData({ ...formData, specialtyOrReason: e.target.value })}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                placeholder="Ex: Oncologia, Cardiologia, Oftalmologia"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Motorista Escalado *</label>
+              <select
+                required
+                value={formData.driverId}
+                onChange={e => setFormData({ ...formData, driverId: e.target.value })}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none bg-white"
+              >
+                <option value="">Selecione o motorista</option>
+                {drivers.map(drv => (
+                  <option key={drv.id} value={drv.id}>
+                    {drv.name} ({drv.vehicle} - {drv.licensePlate})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Status da Viagem</label>
+              <select
+                value={formData.status}
+                onChange={e => setFormData({ ...formData, status: e.target.value as Trip['status'] })}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none bg-white"
+              >
+                <option value="scheduled">Agendada</option>
+                <option value="boarding">Embarque em Andamento</option>
+                <option value="departed">Em Trânsito (Partiu)</option>
+                <option value="arrived">Chegou ao Destino</option>
+                <option value="waiting_return">Aguardando Retorno</option>
+                <option value="return_started">Retorno Iniciado</option>
+                <option value="completed">Viagem Concluída</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="border-t pt-4 mt-4">
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-2">
+              Pacientes Escalados para esta Viagem ({formData.patientIds.length} selecionados)
+            </label>
+            <div className="max-h-48 overflow-y-auto border rounded-xl p-2 space-y-1 bg-slate-50">
+              {patients.length === 0 ? (
+                <p className="text-xs text-slate-500 p-2">Nenhum paciente cadastrado. Cadastre pacientes primeiro.</p>
+              ) : (
+                patients.map(pat => {
+                  const selected = formData.patientIds.includes(pat.id);
+                  return (
+                    <div
+                      key={pat.id}
+                      onClick={() => togglePatientSelection(pat.id)}
+                      className={`flex items-center justify-between p-2 rounded-lg cursor-pointer text-xs transition-all ${
+                        selected ? 'bg-blue-100 border border-blue-300 font-semibold text-blue-900' : 'bg-white hover:bg-slate-100 border border-slate-200'
+                      }`}
+                    >
+                      <div>
+                        <span className="font-bold">{pat.fullName}</span> • <span className="text-slate-600">{pat.address.neighborhood} ({pat.address.villageOrSítio})</span>
+                        {pat.accessibilityNotes && <span className="ml-2 text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded text-[10px]">{pat.accessibilityNotes}</span>}
+                      </div>
+                      <span className={`px-2 py-0.5 rounded text-[10px] ${selected ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-600'}`}>
+                        {selected ? 'Selecionado' : 'Incluir'}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* Secretary waypoints / localities editing */}
+          {formData.routeWaypoints && formData.routeWaypoints.length > 0 && (
+            <div className="border-t pt-4 mt-4">
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-2">
+                Localidades e Paradas Salvas (Gestão / Secretaria)
+              </label>
+              <div className="space-y-2 max-h-40 overflow-y-auto bg-slate-50 p-3 rounded-xl border">
+                {formData.routeWaypoints.map((wp, idx) => (
+                  <div key={idx} className="flex items-center gap-2 bg-white p-2 rounded-lg border text-xs">
+                    <select
+                      value={wp.locationType || 'Hospital'}
+                      onChange={e => {
+                        const updated = [...(formData.routeWaypoints || [])];
+                        updated[idx].locationType = e.target.value;
+                        setFormData({ ...formData, routeWaypoints: updated });
+                      }}
+                      className="border rounded px-2 py-1 text-xs font-semibold bg-slate-100"
+                    >
+                      <option value="Hospital">Hospital</option>
+                      <option value="Clínica">Clínica</option>
+                      <option value="Posto de Saúde">Posto de Saúde</option>
+                      <option value="Laboratório">Laboratório</option>
+                      <option value="Residência / Sítio">Residência / Sítio</option>
+                      <option value="Outros">Outros</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={wp.label}
+                      onChange={e => {
+                        const updated = [...(formData.routeWaypoints || [])];
+                        updated[idx].label = e.target.value;
+                        setFormData({ ...formData, routeWaypoints: updated });
+                      }}
+                      className="flex-1 border rounded px-2 py-1 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const updated = (formData.routeWaypoints || []).filter((_, i) => i !== idx);
+                        setFormData({ ...formData, routeWaypoints: updated });
+                      }}
+                      className="text-red-600 hover:bg-red-50 p-1 rounded font-bold text-xs"
+                    >
+                      Remover
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-3 pt-4 border-t">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 border rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow"
+            >
+              Salvar Viagem
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+interface DriverModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSave: (driver: Driver) => void;
+  driverToEdit?: Driver | null;
+}
+
+export function DriverModal({ isOpen, onClose, onSave, driverToEdit }: DriverModalProps) {
+  const [formData, setFormData] = useState<Driver>(
+    driverToEdit || {
+      id: `drv-${Date.now()}`,
+      name: '',
+      cpf: '',
+      phone: '',
+      vehicle: 'Van Mercedes Sprinter',
+      licensePlate: '',
+      active: true
+    }
+  );
+
+  React.useEffect(() => {
+    if (driverToEdit) {
+      setFormData(driverToEdit);
+    } else {
+      setFormData({
+        id: `drv-${Date.now()}`,
+        name: '',
+        cpf: '',
+        phone: '',
+        vehicle: 'Van Mercedes Sprinter',
+        licensePlate: '',
+        active: true
+      });
+    }
+  }, [driverToEdit, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave(formData);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-100 my-8">
+        <div className="bg-blue-900 text-white px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Truck className="w-5 h-5 text-amber-300" />
+            <h3 className="font-bold text-lg">{driverToEdit ? 'Editar Motorista' : 'Cadastrar Novo Motorista'}</h3>
+          </div>
+          <button onClick={onClose} className="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/10">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Nome Completo *</label>
+            <input
+              type="text"
+              required
+              value={formData.name}
+              onChange={e => setFormData({ ...formData, name: e.target.value })}
+              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+              placeholder="Ex: Manoel Messias"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">CPF * (Senha de Acesso do Motorista)</label>
+            <input
+              type="text"
+              required
+              value={formData.cpf}
+              onChange={e => setFormData({ ...formData, cpf: e.target.value })}
+              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+              placeholder="000.000.000-00"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Telefone / WhatsApp *</label>
+            <input
+              type="text"
+              required
+              value={formData.phone}
+              onChange={e => setFormData({ ...formData, phone: e.target.value })}
+              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+              placeholder="(82) 99999-9999"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Tipo de Veículo *</label>
+            <select
+              required
+              value={formData.vehicle}
+              onChange={e => setFormData({ ...formData, vehicle: e.target.value })}
+              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none bg-white font-medium"
+            >
+              <option value="Van Mercedes Sprinter">🚐 Van / Sprinter</option>
+              <option value="Micro-ônibus Volare">🚌 Ônibus / Micro-ônibus</option>
+              <option value="Carro TFD / Doblò">🚗 Carro / Doblò</option>
+              <option value="Ambulância UTI">🚑 Ambulância</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Placa do Veículo *</label>
+            <input
+              type="text"
+              required
+              value={formData.licensePlate}
+              onChange={e => setFormData({ ...formData, licensePlate: e.target.value })}
+              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+              placeholder="Ex: QMB-4820"
+            />
+          </div>
+          <div className="flex items-center gap-2 pt-2">
+            <input
+              type="checkbox"
+              id="activeDriver"
+              checked={formData.active}
+              onChange={e => setFormData({ ...formData, active: e.target.checked })}
+              className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500"
+            />
+            <label htmlFor="activeDriver" className="text-sm font-medium text-slate-700">Motorista Ativo na Escala</label>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 border rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow"
+            >
+              Salvar Motorista
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

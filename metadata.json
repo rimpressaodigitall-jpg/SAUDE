@@ -1,0 +1,6 @@
+{
+  "name": "TFD Inhapi - Transporte da Saúde",
+  "description": "Sistema de Gestão de Viagens Médicas e TFD em tempo real da Secretaria Municipal de Saúde de Inhapi - AL",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,159 @@
+import { useEffect, useRef } from 'react';
+import L from 'leaflet';
+import { Trip, Driver, Patient } from '../types';
+import { Truck, MapPin, User, Navigation } from 'lucide-react';
+
+interface SecretariatLiveMapProps {
+  trips: Trip[];
+  drivers: Driver[];
+  patients: Patient[];
+  selectedDate: string;
+}
+
+export function SecretariatLiveMap({ trips, drivers, patients, selectedDate }: SecretariatLiveMapProps) {
+  const mapRef = useRef<HTMLDivElement>(null);
+  const mapInstanceRef = useRef<L.Map | null>(null);
+
+  const todayTrips = trips.filter(t => t.date === selectedDate);
+
+  const getVehicleEmoji = (vehicleName?: string) => {
+    if (!vehicleName) return '🚐';
+    const v = vehicleName.toLowerCase();
+    if (v.includes('ônibus') || v.includes('micro')) return '🚌';
+    if (v.includes('ambulância') || v.includes('uti')) return '🚑';
+    if (v.includes('carro') || v.includes('doblò')) return '🚗';
+    return '🚐';
+  };
+
+  const getLocationEmoji = (type?: string) => {
+    switch (type) {
+      case 'Hospital': return '🏥';
+      case 'Clínica': return '🏨';
+      case 'Posto de Saúde': return '🩺';
+      case 'Laboratório': return '🔬';
+      case 'Residência / Sítio': return '🏠';
+      default: return '📍';
+    }
+  };
+
+  useEffect(() => {
+    if (!mapRef.current) return;
+
+    if (!mapInstanceRef.current) {
+      const map = L.map(mapRef.current).setView([-9.3245, -37.7680], 9);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+      mapInstanceRef.current = map;
+    }
+
+    const map = mapInstanceRef.current;
+
+    map.eachLayer((layer) => {
+      if (!(layer instanceof L.TileLayer)) {
+        map.removeLayer(layer);
+      }
+    });
+
+    // Add Inhapi Secretariat Marker
+    const inhapiIcon = L.divIcon({
+      className: 'custom-div-icon',
+      html: `<div style="background-color: #1e3a8a; color: white; padding: 4px 8px; border-radius: 8px; font-weight: bold; font-size: 11px; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3); white-space: nowrap;">🏥 SMS Inhapi (Sede)</div>`,
+      iconSize: [110, 30],
+      iconAnchor: [55, 15]
+    });
+    L.marker([-9.3245, -37.7680], { icon: inhapiIcon }).addTo(map)
+      .bindPopup('<b>Secretaria Municipal de Saúde de Inhapi - AL</b>');
+
+    // Add active drivers with live telemetry tracking & vehicle-specific icons
+    drivers.forEach(driver => {
+      if (driver.currentLat && driver.currentLng) {
+        const activeTrip = todayTrips.find(t => t.driverId === driver.id && t.status !== 'completed');
+        const emoji = getVehicleEmoji(driver.vehicle);
+        const driverIcon = L.divIcon({
+          className: 'custom-div-icon',
+          html: `<div style="background-color: #d97706; color: white; padding: 4px 8px; border-radius: 8px; font-weight: bold; font-size: 11px; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3); white-space: nowrap;">${emoji} ${driver.name} (${activeTrip ? activeTrip.status : 'Ativo'})</div>`,
+          iconSize: [180, 30],
+          iconAnchor: [90, 15]
+        });
+        L.marker([driver.currentLat, driver.currentLng], { icon: driverIcon }).addTo(map)
+          .bindPopup(`<b>Motorista:</b> ${driver.name}<br><b>Veículo:</b> ${driver.vehicle}<br><b>Placa:</b> ${driver.licensePlate}<br><b>Destino:</b> ${activeTrip ? activeTrip.destination : 'Sem viagem ativa'}`);
+      }
+    });
+
+    // Add trip routes & destination waypoints with specific emojis
+    todayTrips.forEach(trip => {
+      if (trip.destinationLat && trip.destinationLng) {
+        const destIcon = L.divIcon({
+          className: 'custom-div-icon',
+          html: `<div style="background-color: #4f46e5; color: white; padding: 4px 8px; border-radius: 8px; font-weight: bold; font-size: 11px; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3); white-space: nowrap;">🏥 ${trip.destination.split(' - ')[0]}</div>`,
+          iconSize: [140, 30],
+          iconAnchor: [70, 15]
+        });
+        L.marker([trip.destinationLat, trip.destinationLng], { icon: destIcon }).addTo(map)
+          .bindPopup(`<b>Destino TFD:</b> ${trip.destination}<br><b>Especialidade:</b> ${trip.specialtyOrReason}`);
+      }
+
+      if (trip.routeWaypoints && trip.routeWaypoints.length > 0) {
+        const latLngs = trip.routeWaypoints.map(wp => [wp.lat, wp.lng] as [number, number]);
+        L.polyline(latLngs, { color: '#2563eb', weight: 4, opacity: 0.8, dashArray: '6, 6' }).addTo(map);
+
+        trip.routeWaypoints.forEach((wp, idx) => {
+          const locEmoji = getLocationEmoji(wp.locationType);
+          const wpIcon = L.divIcon({
+            className: 'custom-div-icon',
+            html: `<div style="background-color: #059669; color: white; padding: 2px 6px; border-radius: 6px; font-weight: bold; font-size: 10px; border: 1px solid white; box-shadow: 0 1px 3px rgba(0,0,0,0.3); white-space: nowrap;">${locEmoji} [${wp.locationType || 'Parada'}] ${wp.label}</div>`,
+            iconSize: [150, 26],
+            iconAnchor: [75, 13]
+          });
+          L.marker([wp.lat, wp.lng], { icon: wpIcon }).addTo(map)
+            .bindPopup(`<b>Parada #${idx + 1} (${wp.locationType || 'Local'})</b><br>${wp.label}`);
+        });
+      }
+    });
+
+    setTimeout(() => {
+      map.invalidateSize();
+    }, 250);
+
+  }, [todayTrips, drivers, patients, selectedDate]);
+
+  return (
+    <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="font-bold text-slate-800 text-sm sm:text-base flex items-center gap-2">
+            🗺️ Rastreamento de Veículos em Tempo Real (Secretaria de Saúde)
+          </h3>
+          <p className="text-xs text-slate-500">Visualização ao vivo com ícones específicos por tipo de veículo (Ônibus, Van, Carro, Ambulância) e locais (Hospital, Clínica, etc.).</p>
+        </div>
+      </div>
+
+      {/* Active Drivers Telemetry Legend */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        {drivers.map(drv => {
+          const activeTrip = todayTrips.find(t => t.driverId === drv.id && t.status !== 'completed');
+          const emoji = getVehicleEmoji(drv.vehicle);
+          return (
+            <div key={drv.id} className="bg-slate-50 border border-slate-200 p-3 rounded-xl text-xs space-y-1">
+              <div className="flex items-center justify-between font-bold text-slate-800">
+                <span className="truncate flex items-center gap-1.5">
+                  <span>{emoji}</span> {drv.name}
+                </span>
+                <span className={`w-2 h-2 rounded-full ${drv.currentLat ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`}></span>
+              </div>
+              <p className="text-[11px] text-slate-500 truncate">{drv.vehicle} ({drv.licensePlate})</p>
+              <p className="text-[11px] font-semibold text-blue-900 truncate">
+                Destino: {activeTrip ? activeTrip.destination : 'Aguardando escala'}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="w-full h-80 md:h-[480px] rounded-xl overflow-hidden border border-slate-200 relative">
+        <div ref={mapRef} className="w-full h-full" />
+      </div>
+    </div>
+  );
+}
