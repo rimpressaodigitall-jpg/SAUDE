@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Truck, Users, MapPin, Calendar, Clock, Bell, CheckCircle2, Phone, Navigation } from 'lucide-react';
 import { Driver, Trip, Patient, ReturnAlert, TripStatus } from '../types';
 import { DriverRoutePlannerMap } from './DriverRoutePlannerMap';
 import { PatientLinkShare } from './PatientLinkShare';
+import { db } from '../firebase';
+import { doc, updateDoc } from 'firebase/firestore';
 
 interface DriverPortalProps {
   drivers: Driver[];
@@ -24,10 +26,61 @@ export function DriverPortal({
   const [selectedDriverId, setSelectedDriverId] = useState<string>(drivers[0]?.id || '');
   const [dateFilter, setDateFilter] = useState<string>(new Date().toISOString().split('T')[0]);
   const [planningTripId, setPlanningTripId] = useState<string | null>(null);
+  const [updatingGps, setUpdatingGps] = useState<string | null>(null);
 
   const activeDriver = drivers.find(d => d.id === selectedDriverId) || drivers[0];
   const driverTrips = trips.filter(t => t.driverId === selectedDriverId && t.date === dateFilter);
   const driverAlerts = returnAlerts.filter(a => a.driverId === selectedDriverId && a.status === 'pending');
+
+  const handleUpdateGpsNow = () => {
+    if (!navigator.geolocation || !activeDriver) {
+      alert('Geolocalização não suportada ou motorista não selecionado.');
+      return;
+    }
+    setUpdatingGps(activeDriver.id);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        try {
+          await updateDoc(doc(db, 'drivers', activeDriver.id), { currentLat: lat, currentLng: lng });
+          alert(`Localização GPS atualizada com sucesso!\nLat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`);
+        } catch (e) {
+          console.error(e);
+          alert('Erro ao atualizar localização no banco de dados.');
+        } finally {
+          setUpdatingGps(null);
+        }
+      },
+      (err) => {
+        console.error(err);
+        alert('Erro ao obter GPS do celular. Verifique as permissões de localização.');
+        setUpdatingGps(null);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  // Continuous background GPS telemetry push to Firestore for active driver
+  useEffect(() => {
+    if (!navigator.geolocation || !activeDriver) return;
+    const watchId = navigator.geolocation.watchPosition(
+      async (position) => {
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+        try {
+          await updateDoc(doc(db, 'drivers', activeDriver.id), { currentLat: lat, currentLng: lng });
+        } catch (e) {
+          console.warn('DriverPortal GPS telemetry update warning:', e);
+        }
+      },
+      (err) => console.warn('DriverPortal GPS watch error:', err),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+    };
+  }, [activeDriver?.id]);
 
   return (
     <div className="max-w-7xl mx-auto px-2 sm:px-4 py-4 space-y-4">
@@ -73,6 +126,25 @@ export function DriverPortal({
             />
           </div>
         </div>
+      </div>
+
+      {/* GPS Manual Update Button for Driver */}
+      <div className="bg-gradient-to-r from-amber-500 to-orange-500 text-slate-900 rounded-2xl p-3.5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Navigation className="w-5 h-5 text-slate-900 shrink-0" />
+          <div className="min-w-0">
+            <h4 className="font-bold text-xs sm:text-sm truncate">Rastreamento GPS em Tempo Real</h4>
+            <p className="text-[11px] text-slate-800 truncate">Atualize sua localização exata no mapa via GPS do celular.</p>
+          </div>
+        </div>
+        <button
+          onClick={handleUpdateGpsNow}
+          disabled={updatingGps === activeDriver?.id}
+          className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-bold shadow transition-all flex items-center gap-1.5 shrink-0 w-full sm:w-auto justify-center"
+        >
+          <Navigation className={`w-3.5 h-3.5 ${updatingGps === activeDriver?.id ? 'animate-spin' : ''}`} />
+          <span>{updatingGps === activeDriver?.id ? 'Obtendo GPS...' : '📍 Atualizar Localização via GPS'}</span>
+        </button>
       </div>
 
       {/* Driver Alerts Banner */}

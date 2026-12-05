@@ -20,6 +20,9 @@ export interface Patient {
   phone: string;
   companion: string;
   accessibilityNotes: string;
+  departureLocation?: string;
+  intermediateStop?: string;
+  destination?: string;
   address: PatientAddress;
   createdAt?: string;
 }
@@ -91,3 +94,13 @@ export interface SecretariatUser {
   mustChangePassword?: boolean;
   roleTitle: string;
 }
+
+export interface LocationItem {
+  id: string;
+  name: string;
+  type: 'Partida' | 'Ponto de Apoio' | 'Destino';
+  address: string;
+  lat?: number;
+  lng?: number;
+}
+

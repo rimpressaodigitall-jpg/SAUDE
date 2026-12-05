@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X, User, MapPin, Phone, FileText, Calendar, Clock, Truck } from 'lucide-react';
-import { Patient, Trip, Driver } from '../types';
+import { Patient, Trip, Driver, LocationItem } from '../types';
 
 interface PatientModalProps {
   isOpen: boolean;
@@ -207,6 +207,59 @@ export function PatientModal({ isOpen, onClose, onSave, patientToEdit }: Patient
                 className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
                 placeholder="Ex: Próximo à caixa d'água comunitária"
               />
+            </div>
+          </div>
+
+          <div className="border-t pt-4 mt-4 space-y-3">
+            <h4 className="text-xs font-bold text-blue-900 uppercase tracking-wide flex items-center gap-1.5">
+              <Truck className="w-4 h-4 text-amber-600" /> Logística de Rota TFD (Partida, Apoio e Destino)
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">1. Local de Partida</label>
+                <select
+                  value={formData.departureLocation || 'Inhapi - Sede (SMS)'}
+                  onChange={e => setFormData({ ...formData, departureLocation: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-xl text-xs font-semibold bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                >
+                  <option value="Inhapi - Sede (SMS)">Inhapi - Sede (SMS)</option>
+                  <option value="Povoado Leite">Povoado Leite</option>
+                  <option value="Povoado Promissão">Povoado Promissão</option>
+                  <option value="Sítio Caiçara">Sítio Caiçara</option>
+                  <option value="Sítio Morcego">Sítio Morcego</option>
+                  <option value="Outro Local">Outro Local</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">2. Ponto de Parada Intermediária</label>
+                <select
+                  value={formData.intermediateStop || 'Ponto de Apoio (Base TFD)'}
+                  onChange={e => setFormData({ ...formData, intermediateStop: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-xl text-xs font-semibold bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                >
+                  <option value="Ponto de Apoio (Base TFD)">Ponto de Apoio (Base TFD)</option>
+                  <option value="Posto de Apoio Intermediário Arapiraca">Posto de Apoio Intermediário Arapiraca</option>
+                  <option value="Casa de Apoio TFD">Casa de Apoio TFD</option>
+                  <option value="Nenhum (Direto)">Nenhum (Direto)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">3. Destino Médico</label>
+                <select
+                  value={formData.destination || 'Hospital Universitário - Maceió'}
+                  onChange={e => setFormData({ ...formData, destination: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-xl text-xs font-semibold bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                >
+                  <option value="Hospital Universitário - Maceió">Hospital Universitário - Maceió</option>
+                  <option value="Santa Casa de Misericórdia - Maceió">Santa Casa de Misericórdia - Maceió</option>
+                  <option value="Hospital do Açúcar - Maceió">Hospital do Açúcar - Maceió</option>
+                  <option value="Hospital Regional - Arapiraca">Hospital Regional - Arapiraca</option>
+                  <option value="Clínica Especializada - Aracaju">Clínica Especializada - Aracaju</option>
+                  <option value="Outro Destino Médico">Outro Destino Médico</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -660,6 +713,146 @@ export function DriverModal({ isOpen, onClose, onSave, driverToEdit }: DriverMod
               className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow"
             >
               Salvar Motorista
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+interface LocationModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSave: (loc: LocationItem) => void;
+  locationToEdit?: LocationItem | null;
+}
+
+export function LocationModal({ isOpen, onClose, onSave, locationToEdit }: LocationModalProps) {
+  const [formData, setFormData] = useState<LocationItem>(
+    locationToEdit || {
+      id: `loc-${Date.now()}`,
+      name: '',
+      type: 'Destino',
+      address: '',
+      lat: -9.3245,
+      lng: -37.7680
+    }
+  );
+
+  React.useEffect(() => {
+    if (locationToEdit) {
+      setFormData(locationToEdit);
+    } else {
+      setFormData({
+        id: `loc-${Date.now()}`,
+        name: '',
+        type: 'Destino',
+        address: '',
+        lat: -9.3245,
+        lng: -37.7680
+      });
+    }
+  }, [locationToEdit, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave(formData);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-100 my-8">
+        <div className="bg-blue-900 text-white px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <MapPin className="w-5 h-5 text-emerald-400" />
+            <h3 className="font-bold text-lg">{locationToEdit ? 'Editar Localidade' : 'Cadastrar Nova Localidade'}</h3>
+          </div>
+          <button onClick={onClose} className="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/10">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Nome da Localidade *</label>
+            <input
+              type="text"
+              required
+              value={formData.name}
+              onChange={e => setFormData({ ...formData, name: e.target.value })}
+              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+              placeholder="Ex: Ponto de Apoio Central / Hospital Universitário"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Tipo de Localidade *</label>
+            <select
+              required
+              value={formData.type}
+              onChange={e => setFormData({ ...formData, type: e.target.value as LocationItem['type'] })}
+              className="w-full px-3 py-2 border rounded-xl text-sm font-semibold bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none"
+            >
+              <option value="Partida">1 - Local de Partida</option>
+              <option value="Ponto de Apoio">2 - Ponto de Parada Intermediária / Ponto de Apoio</option>
+              <option value="Destino">3 - Destinos</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Endereço / Referência *</label>
+            <input
+              type="text"
+              required
+              value={formData.address}
+              onChange={e => setFormData({ ...formData, address: e.target.value })}
+              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+              placeholder="Ex: Rodovia AL-145, Inhapi - AL"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Latitude</label>
+              <input
+                type="number"
+                step="any"
+                value={formData.lat || ''}
+                onChange={e => setFormData({ ...formData, lat: parseFloat(e.target.value) || undefined })}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                placeholder="-9.3245"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Longitude</label>
+              <input
+                type="number"
+                step="any"
+                value={formData.lng || ''}
+                onChange={e => setFormData({ ...formData, lng: parseFloat(e.target.value) || undefined })}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                placeholder="-37.7680"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 border rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow"
+            >
+              Salvar Localidade
             </button>
           </div>
         </form>

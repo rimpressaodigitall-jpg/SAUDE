@@ -8,7 +8,7 @@ import {
   collection, doc, setDoc, deleteDoc, onSnapshot, updateDoc, getDocs 
 } from 'firebase/firestore';
 import { db, testConnection } from './firebase';
-import { UserRole, Patient, Driver, Trip, ReturnAlert, SecretariatUser, TripStatus } from './types';
+import { UserRole, Patient, Driver, Trip, ReturnAlert, SecretariatUser, TripStatus, LocationItem } from './types';
 import { 
   INITIAL_PATIENTS, INITIAL_DRIVERS, INITIAL_TRIPS, INITIAL_RETURN_ALERTS, INITIAL_SECRETARIES 
 } from './seedData';
@@ -20,6 +20,12 @@ import { MaintenancePortal } from './components/MaintenancePortal';
 import { AuthGate } from './components/AuthGate';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { playAlertChime } from './utils/audio';
+
+const INITIAL_LOCATIONS: LocationItem[] = [
+  { id: 'loc-1', name: 'Inhapi - Sede (SMS)', type: 'Partida', address: 'Centro, Inhapi - AL', lat: -9.3245, lng: -37.7680 },
+  { id: 'loc-2', name: 'Ponto de Apoio (Base TFD)', type: 'Ponto de Apoio', address: 'Base Central TFD', lat: -9.5715, lng: -36.7820 },
+  { id: 'loc-3', name: 'Hospital Universitário - Maceió', type: 'Destino', address: 'Maceió - AL', lat: -9.6658, lng: -35.7350 }
+];
 
 export default function App() {
   const [currentRole, setCurrentRole] = useState<UserRole>('secretary');
@@ -34,6 +40,7 @@ export default function App() {
   const [trips, setTrips] = useState<Trip[]>(INITIAL_TRIPS);
   const [returnAlerts, setReturnAlerts] = useState<ReturnAlert[]>(INITIAL_RETURN_ALERTS);
   const [secretaries, setSecretaries] = useState<SecretariatUser[]>(INITIAL_SECRETARIES);
+  const [locations, setLocations] = useState<LocationItem[]>(INITIAL_LOCATIONS);
   const [authenticatedEntityId, setAuthenticatedEntityId] = useState<string | undefined>();
   const [previousAlertsCount, setPreviousAlertsCount] = useState<number>(0);
 
@@ -57,6 +64,21 @@ export default function App() {
     };
 
     seedSecretaries();
+
+    const seedLocations = async () => {
+      try {
+        const locSnap = await getDocs(collection(db, 'locations'));
+        if (locSnap.empty) {
+          for (const l of INITIAL_LOCATIONS) {
+            await setDoc(doc(db, 'locations', l.id), l);
+          }
+        }
+      } catch (err) {
+        console.warn('Locations seeding warning:', err);
+      }
+    };
+
+    seedLocations();
 
     // Real-time listeners
     const unsubPatients = onSnapshot(collection(db, 'patients'), snap => {
@@ -95,12 +117,19 @@ export default function App() {
       if (list.length > 0) setSecretaries(list);
     }, err => console.warn('Secretaries snapshot error:', err));
 
+    const unsubLocs = onSnapshot(collection(db, 'locations'), snap => {
+      const list: LocationItem[] = [];
+      snap.forEach(docSnap => list.push(docSnap.data() as LocationItem));
+      if (list.length > 0) setLocations(list);
+    }, err => console.warn('Locations snapshot error:', err));
+
     return () => {
       unsubPatients();
       unsubDrivers();
       unsubTrips();
       unsubAlerts();
       unsubSecs();
+      unsubLocs();
     };
   }, [soundEnabled, previousAlertsCount]);
 
@@ -276,6 +305,32 @@ export default function App() {
     }
   };
 
+  const handleSaveLocation = async (loc: LocationItem) => {
+    setLocations(prev => {
+      const idx = prev.findIndex(l => l.id === loc.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = loc;
+        return copy;
+      }
+      return [...prev, loc];
+    });
+    try {
+      await setDoc(doc(db, 'locations', loc.id), loc);
+    } catch (e) {
+      console.error('Error saving location:', e);
+    }
+  };
+
+  const handleDeleteLocation = async (id: string) => {
+    setLocations(prev => prev.filter(l => l.id !== id));
+    try {
+      await deleteDoc(doc(db, 'locations', id));
+    } catch (e) {
+      console.error('Error deleting location:', e);
+    }
+  };
+
   const pendingAlertsCount = returnAlerts.filter(a => a.status === 'pending').length;
 
   return (
@@ -333,6 +388,7 @@ export default function App() {
                 returnAlerts={returnAlerts}
                 secretaries={secretaries}
                 activeSecretaryId={activeSecretaryId}
+                locations={locations}
                 onSavePatient={handleSavePatient}
                 onDeletePatient={handleDeletePatient}
                 onSaveTrip={handleSaveTrip}
@@ -341,6 +397,8 @@ export default function App() {
                 onDeleteDriver={handleDeleteDriver}
                 onAcknowledgeAlert={handleAcknowledgeAlert}
                 onUpdateTripStatus={handleUpdateTripStatus}
+                onSaveLocation={handleSaveLocation}
+                onDeleteLocation={handleDeleteLocation}
               />
             )}
 

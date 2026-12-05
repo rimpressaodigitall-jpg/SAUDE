@@ -110,16 +110,17 @@ export function DriverRoutePlannerMap({ trip, driver, patients, onSaveRoute, onC
       alert('Adicione pelo menos a saída e o destino para otimizar.');
       return;
     }
-    const start = waypoints[0]; // Saída SMS Inhapi
+    const start = waypoints[0]; // Ponto de origem (Saída)
+    const finalReturn = waypoints[waypoints.length - 1] || start; // Volta para o ponto de origem
     
-    // Define or find Ponto de Apoio (Support Base / Hub)
+    // Ponto de Apoio
     const existingApoio = waypoints.find(w => w.label.toLowerCase().includes('apoio') || w.locationType === 'Ponto de Apoio');
     const apoio = existingApoio || { lat: -9.5715, lng: -36.7820, label: 'Ponto de Apoio (Base TFD)', locationType: 'Ponto de Apoio' };
 
-    // All intermediate destinations (excluding start and any existing apoio stops)
-    const destinations = waypoints.filter((w, idx) => idx !== 0 && !w.label.toLowerCase().includes('apoio'));
+    // Intermediate patient destinations (excluding origin start, final return, and apoio stops)
+    const destinations = waypoints.filter((w, idx) => idx !== 0 && idx !== waypoints.length - 1 && !w.label.toLowerCase().includes('apoio'));
 
-    // Nearest neighbor sequencing starting from Ponto de Apoio
+    // Nearest neighbor distribution starting from Ponto de Apoio
     const optimizedMiddle = [];
     let current = apoio;
     let remaining = [...destinations];
@@ -140,15 +141,14 @@ export function DriverRoutePlannerMap({ trip, driver, patients, onSaveRoute, onC
     }
 
     const returnApoio = { ...apoio, label: 'Retorno ao Ponto de Apoio' };
-    const finalReturn = waypoints[waypoints.length - 1] || start;
 
-    // Sequence: Start -> Ponto de Apoio (1st stop) -> Patient Destinations -> Return Ponto de Apoio -> Final
+    // Sequence: 1. Origem -> 2. Ponto de Apoio -> 3. Distribuição de Pacientes -> 4. Volta ao Ponto de Apoio -> 5. Volta ao Ponto de Origem
     const optimized = [start, apoio, ...optimizedMiddle, returnApoio, finalReturn];
 
     setWaypoints(optimized);
     const dest = optimized[optimized.length - 1];
     onSaveRoute(trip.id, optimized, dest?.lat, dest?.lng);
-    alert('✨ Rota otimizada com Ponto de Apoio como 1ª parada, distribuição eficiente e Retorno obrigatório ao Ponto de Apoio!');
+    alert('✨ Rota otimizada: Saída ➔ Ponto de Apoio (1ª parada) ➔ Distribuição de Pacientes ➔ Retorno ao Ponto de Apoio ➔ Volta ao Ponto de Origem!');
   };
 
   // Automatically fetch GPS position & watch position to push to Firebase in real-time
