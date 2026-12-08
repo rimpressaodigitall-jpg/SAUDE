@@ -114,13 +114,13 @@ export default function App() {
     const unsubSecs = onSnapshot(collection(db, 'secretaries'), snap => {
       const list: SecretariatUser[] = [];
       snap.forEach(docSnap => list.push(docSnap.data() as SecretariatUser));
-      if (list.length > 0) setSecretaries(list);
+      setSecretaries(list);
     }, err => console.warn('Secretaries snapshot error:', err));
 
     const unsubLocs = onSnapshot(collection(db, 'locations'), snap => {
       const list: LocationItem[] = [];
       snap.forEach(docSnap => list.push(docSnap.data() as LocationItem));
-      if (list.length > 0) setLocations(list);
+      setLocations(list);
     }, err => console.warn('Locations snapshot error:', err));
 
     return () => {
@@ -408,8 +408,11 @@ export default function App() {
                 trips={trips}
                 patients={patients}
                 returnAlerts={returnAlerts}
+                locations={locations}
                 onUpdateTripStatus={handleUpdateTripStatus}
                 onSaveRoute={handleSaveRoute}
+                onSaveLocation={handleSaveLocation}
+                onDeleteLocation={handleDeleteLocation}
               />
             )}
 

@@ -1,18 +1,23 @@
-import React, { useState, useEffect } from 'react';
-import { Truck, Users, MapPin, Calendar, Clock, Bell, CheckCircle2, Phone, Navigation } from 'lucide-react';
-import { Driver, Trip, Patient, ReturnAlert, TripStatus } from '../types';
+import React, { useState, useEffect, useRef } from 'react';
+import { Truck, Users, MapPin, Calendar, Clock, Bell, CheckCircle2, Phone, Navigation, Globe, Plus, Edit3, Trash2 } from 'lucide-react';
+import { Driver, Trip, Patient, ReturnAlert, TripStatus, LocationItem } from '../types';
 import { DriverRoutePlannerMap } from './DriverRoutePlannerMap';
 import { PatientLinkShare } from './PatientLinkShare';
+import { LocationModal } from './Modals';
 import { db } from '../firebase';
 import { doc, updateDoc } from 'firebase/firestore';
+import L from 'leaflet';
 
 interface DriverPortalProps {
   drivers: Driver[];
   trips: Trip[];
   patients: Patient[];
   returnAlerts: ReturnAlert[];
+  locations: LocationItem[];
   onUpdateTripStatus: (tripId: string, status: TripStatus) => void;
   onSaveRoute: (tripId: string, waypoints: Array<{ lat: number; lng: number; label: string }>, destLat?: number, destLng?: number) => void;
+  onSaveLocation: (loc: LocationItem) => void;
+  onDeleteLocation: (id: string) => void;
 }
 
 export function DriverPortal({
@@ -20,17 +25,30 @@ export function DriverPortal({
   trips,
   patients,
   returnAlerts,
+  locations,
   onUpdateTripStatus,
-  onSaveRoute
+  onSaveRoute,
+  onSaveLocation,
+  onDeleteLocation
 }: DriverPortalProps) {
   const [selectedDriverId, setSelectedDriverId] = useState<string>(drivers[0]?.id || '');
   const [dateFilter, setDateFilter] = useState<string>(new Date().toISOString().split('T')[0]);
   const [planningTripId, setPlanningTripId] = useState<string | null>(null);
   const [updatingGps, setUpdatingGps] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'trips' | 'map' | 'locations'>('trips');
+
+  // Standalone location modal state
+  const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
+  const [locationToEdit, setLocationToEdit] = useState<LocationItem | null>(null);
 
   const activeDriver = drivers.find(d => d.id === selectedDriverId) || drivers[0];
   const driverTrips = trips.filter(t => t.driverId === selectedDriverId && t.date === dateFilter);
   const driverAlerts = returnAlerts.filter(a => a.driverId === selectedDriverId && a.status === 'pending');
+
+  const mapRef = useRef<HTMLDivElement>(null);
+  const mapInstanceRef = useRef<L.Map | null>(null);
+  const [autoCenter, setAutoCenter] = useState(true);
+  const [currentGpsPos, setCurrentGpsPos] = useState<{ lat: number; lng: number } | null>(null);
 
   const handleUpdateGpsNow = () => {
     if (!navigator.geolocation || !activeDriver) {
@@ -42,6 +60,7 @@ export function DriverPortal({
       async (pos) => {
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
+        setCurrentGpsPos({ lat, lng });
         try {
           await updateDoc(doc(db, 'drivers', activeDriver.id), { currentLat: lat, currentLng: lng });
           alert(`Localização GPS atualizada com sucesso!\nLat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`);
@@ -68,8 +87,12 @@ export function DriverPortal({
       async (position) => {
         const lat = position.coords.latitude;
         const lng = position.coords.longitude;
+        setCurrentGpsPos({ lat, lng });
         try {
           await updateDoc(doc(db, 'drivers', activeDriver.id), { currentLat: lat, currentLng: lng });
+          if (mapInstanceRef.current && autoCenter) {
+            mapInstanceRef.current.setView([lat, lng], 14);
+          }
         } catch (e) {
           console.warn('DriverPortal GPS telemetry update warning:', e);
         }
@@ -80,33 +103,83 @@ export function DriverPortal({
     return () => {
       navigator.geolocation.clearWatch(watchId);
     };
-  }, [activeDriver?.id]);
+  }, [activeDriver?.id, autoCenter]);
+
+  // Standalone map effect
+  useEffect(() => {
+    if (activeTab !== 'map' || !mapRef.current) return;
+
+    if (!mapInstanceRef.current) {
+      const center = currentGpsPos ? [currentGpsPos.lat, currentGpsPos.lng] : [-9.3245, -37.7680];
+      const map = L.map(mapRef.current).setView(center as [number, number], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+
+      mapInstanceRef.current = map;
+    }
+
+    const map = mapInstanceRef.current;
+    map.eachLayer(layer => {
+      if (!(layer instanceof L.TileLayer)) {
+        map.removeLayer(layer);
+      }
+    });
+
+    if (currentGpsPos) {
+      const gpsIcon = L.divIcon({
+        className: 'custom-div-icon',
+        html: `<div style="background-color: #059669; color: white; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">🚐</div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+      L.marker([currentGpsPos.lat, currentGpsPos.lng], { icon: gpsIcon }).addTo(map)
+        .bindPopup(`<b>Sua Posição GPS Atual</b><br>${activeDriver?.name}`);
+    }
+
+    locations.forEach(loc => {
+      if (loc.lat !== undefined && loc.lng !== undefined) {
+        const color = loc.type === 'Partida' ? '#2563eb' : loc.type === 'Ponto de Apoio' ? '#d97706' : '#059669';
+        const icon = L.divIcon({
+          className: 'custom-div-icon',
+          html: `<div style="background-color: ${color}; color: white; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; border: 2px solid white; font-weight: bold;">📍</div>`,
+          iconSize: [26, 26],
+          iconAnchor: [13, 13]
+        });
+        L.marker([loc.lat, loc.lng], { icon }).addTo(map)
+          .bindPopup(`<b>${loc.name}</b><br><b>Tipo:</b> ${loc.type}<br>${loc.address}`);
+      }
+    });
+
+    setTimeout(() => { map.invalidateSize(); }, 250);
+
+  }, [activeTab, currentGpsPos, locations, activeDriver]);
 
   return (
-    <div className="max-w-7xl mx-auto px-2 sm:px-4 py-4 space-y-4">
+    <div className="max-w-7xl mx-auto px-2 sm:px-4 py-3 sm:py-5 space-y-4 font-['Inter',sans-serif]">
       
       {/* Driver Select & Shift Bar (Optimized for small mobile) */}
-      <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div className="bg-gradient-to-r from-amber-500 to-orange-600 text-slate-900 rounded-2xl p-3.5 shadow-md flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-3 w-full sm:w-auto">
-          <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold shrink-0">
-            <Truck className="w-5 h-5 text-amber-600" />
+          <div className="w-10 h-10 rounded-xl bg-white/20 text-slate-900 flex items-center justify-center font-bold shrink-0">
+            <Truck className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <span className="bg-amber-600 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">Motorista</span>
-            <h2 className="font-bold text-slate-800 text-sm truncate mt-0.5">
+            <span className="bg-slate-900 text-amber-400 text-[10px] px-2 py-0.5 rounded-full font-bold">Portal do Motorista</span>
+            <h2 className="font-bold text-sm sm:text-base truncate mt-0.5 text-slate-900">
               {activeDriver ? `${activeDriver.name} (${activeDriver.vehicle})` : 'Selecione'}
             </h2>
-            <p className="text-[11px] text-slate-500 truncate">Placa: {activeDriver?.licensePlate} • Tel: {activeDriver?.phone}</p>
+            <p className="text-[11px] text-slate-800 truncate">Placa: {activeDriver?.licensePlate} • Tel: {activeDriver?.phone}</p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
           <div className="flex-1 sm:flex-initial">
-            <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Motorista:</label>
+            <label className="block text-[10px] font-bold text-slate-900 uppercase mb-0.5">Motorista:</label>
             <select
               value={selectedDriverId}
               onChange={e => setSelectedDriverId(e.target.value)}
-              className="w-full bg-white border rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-amber-500 focus:outline-none"
+              className="w-full bg-white border rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-slate-900 focus:outline-none"
             >
               {drivers.map(drv => (
                 <option key={drv.id} value={drv.id}>
@@ -117,34 +190,46 @@ export function DriverPortal({
           </div>
 
           <div>
-            <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Data:</label>
+            <label className="block text-[10px] font-bold text-slate-900 uppercase mb-0.5">Data:</label>
             <input
               type="date"
               value={dateFilter}
               onChange={e => setDateFilter(e.target.value)}
-              className="border rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-amber-500 focus:outline-none bg-white"
+              className="border rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-slate-900 focus:outline-none bg-white"
             />
           </div>
         </div>
       </div>
 
-      {/* GPS Manual Update Button for Driver */}
-      <div className="bg-gradient-to-r from-amber-500 to-orange-500 text-slate-900 rounded-2xl p-3.5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+      {/* GPS Manual Update & Auto-Center Bar */}
+      <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <Navigation className="w-5 h-5 text-slate-900 shrink-0" />
+          <Navigation className="w-5 h-5 text-amber-600 shrink-0" />
           <div className="min-w-0">
-            <h4 className="font-bold text-xs sm:text-sm truncate">Rastreamento GPS em Tempo Real</h4>
-            <p className="text-[11px] text-slate-800 truncate">Atualize sua localização exata no mapa via GPS do celular.</p>
+            <h4 className="font-bold text-xs sm:text-sm text-slate-900 truncate">Rastreamento GPS em Tempo Real</h4>
+            <p className="text-[11px] text-slate-500 truncate">Sua posição exata é transmitida para a Secretaria e Pacientes.</p>
           </div>
         </div>
-        <button
-          onClick={handleUpdateGpsNow}
-          disabled={updatingGps === activeDriver?.id}
-          className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-bold shadow transition-all flex items-center gap-1.5 shrink-0 w-full sm:w-auto justify-center"
-        >
-          <Navigation className={`w-3.5 h-3.5 ${updatingGps === activeDriver?.id ? 'animate-spin' : ''}`} />
-          <span>{updatingGps === activeDriver?.id ? 'Obtendo GPS...' : '📍 Atualizar Localização via GPS'}</span>
-        </button>
+
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+          <button
+            onClick={() => setAutoCenter(!autoCenter)}
+            className={`px-3 py-2 rounded-xl text-xs font-bold shadow transition-all ${
+              autoCenter ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'
+            }`}
+          >
+            🎯 Auto-Center: {autoCenter ? 'LIGADO' : 'DESLIGADO'}
+          </button>
+
+          <button
+            onClick={handleUpdateGpsNow}
+            disabled={updatingGps === activeDriver?.id}
+            className="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow transition-all flex items-center gap-1.5 shrink-0"
+          >
+            <Navigation className={`w-3.5 h-3.5 ${updatingGps === activeDriver?.id ? 'animate-spin' : ''}`} />
+            <span>{updatingGps === activeDriver?.id ? 'Obtendo GPS...' : '📍 Atualizar GPS'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Driver Alerts Banner */}
@@ -162,140 +247,318 @@ export function DriverPortal({
         </div>
       )}
 
-      <PatientLinkShare patients={patients} />
+      {/* Universal Back Button when in sub-tab */}
+      {activeTab !== 'trips' && (
+        <div className="bg-slate-900 text-white p-3.5 rounded-2xl flex items-center justify-between shadow-md">
+          <button
+            onClick={() => setActiveTab('trips')}
+            className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow"
+          >
+            <span>⬅️ Voltar para Fila de Viagens</span>
+          </button>
+        </div>
+      )}
 
-      {/* Trips Queue for Driver */}
-      <div className="space-y-3">
-        <h3 className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
-          <Calendar className="w-4 h-4 text-amber-600" />
+      {/* Driver Navigation Tabs */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-slate-200 scrollbar-none">
+        <button
+          onClick={() => setActiveTab('trips')}
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
+            activeTab === 'trips' ? 'bg-amber-600 text-white shadow' : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+          }`}
+        >
+          <Calendar className="w-4 h-4" />
           <span>Fila de Viagens ({driverTrips.length})</span>
-        </h3>
+        </button>
 
-        {driverTrips.length === 0 ? (
-          <div className="bg-white rounded-2xl p-6 text-center text-slate-500 border border-slate-200 text-xs">
-            <p>Nenhuma viagem escalada para este motorista nesta data.</p>
-          </div>
-        ) : (
-          driverTrips.map(trip => {
-            const tripPatients = patients.filter(p => trip.patientIds.includes(p.id));
-            const isPlanning = planningTripId === trip.id;
+        <button
+          onClick={() => setActiveTab('map')}
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
+            activeTab === 'map' ? 'bg-amber-600 text-white shadow' : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+          }`}
+        >
+          <Globe className="w-4 h-4 text-emerald-600" />
+          <span>🗺️ Mapa GPS & Locais Avulsos</span>
+        </button>
 
-            return (
-              <div key={trip.id} className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
-                
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b pb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="bg-amber-500 text-slate-900 p-2.5 rounded-xl font-bold text-center shrink-0 min-w-[60px]">
-                      <span className="text-[10px] block font-semibold">{trip.date.split('-').reverse().join('/')}</span>
-                      <span className="text-sm">{trip.time}</span>
-                    </div>
-                    <div className="min-w-0">
-                      <h4 className="font-bold text-slate-800 text-sm truncate">{trip.destination}</h4>
-                      <p className="text-[11px] text-slate-500 truncate">Motivo: {trip.specialtyOrReason}</p>
-                      <p className="text-[11px] text-slate-600 font-medium truncate mt-0.5">
-                        Saída: {trip.departureLocation}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Status update buttons */}
-                  <div className="flex flex-col sm:items-end gap-1.5">
-                    <span className="text-[10px] font-bold text-slate-500 uppercase">Atualizar Status:</span>
-                    <div className="flex flex-wrap gap-1">
-                      {(['boarding', 'departed', 'arrived', 'waiting_return', 'return_started', 'completed'] as TripStatus[]).map(st => (
-                        <button
-                          key={st}
-                          onClick={() => onUpdateTripStatus(trip.id, st)}
-                          className={`text-[10px] px-2.5 py-1 rounded-lg font-semibold transition-all ${
-                            trip.status === st
-                              ? 'bg-amber-500 text-slate-900 shadow font-bold'
-                              : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                          }`}
-                        >
-                          {st === 'boarding' ? 'Embarque' :
-                           st === 'departed' ? 'Partiu' :
-                           st === 'arrived' ? 'Chegamos' :
-                           st === 'waiting_return' ? 'Aguardando' :
-                           st === 'return_started' ? 'Retornando' : 'Concluída'}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Route Planner toggle button */}
-                <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                  <div className="text-xs text-slate-700 font-medium flex items-center gap-1.5">
-                    <Navigation className="w-4 h-4 text-emerald-600" />
-                    <span>Planejador de Rota & Otimizador de Combustível</span>
-                  </div>
-                  <button
-                    onClick={() => setPlanningTripId(trip.id)}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow transition-all flex items-center gap-1.5"
-                  >
-                    <span>🧭 Abrir Mapa Tela Cheia</span>
-                  </button>
-                </div>
-
-                {/* Fullscreen Route Planner Modal / Overlay */}
-                {isPlanning && (
-                  <DriverRoutePlannerMap
-                    trip={trip}
-                    driver={activeDriver}
-                    patients={patients}
-                    onSaveRoute={onSaveRoute}
-                    onClose={() => setPlanningTripId(null)}
-                  />
-                )}
-
-                {/* Passengers Queue */}
-                <div>
-                  <h5 className="font-bold text-[11px] text-slate-700 uppercase mb-2">
-                    Passageiros Escalados ({tripPatients.length}):
-                  </h5>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {tripPatients.map(pat => {
-                      const hasAlert = returnAlerts.some(a => a.tripId === trip.id && a.patientId === pat.id && a.status === 'pending');
-                      const alertRecord = returnAlerts.find(a => a.tripId === trip.id && a.patientId === pat.id);
-
-                      return (
-                        <div key={pat.id} className={`p-3 rounded-xl border flex flex-col justify-between gap-2.5 text-xs ${hasAlert ? 'bg-amber-50 border-amber-300 shadow-sm' : 'bg-slate-50 border-slate-200'}`}>
-                          <div className="min-w-0">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold text-slate-900 truncate">{pat.fullName}</span>
-                              <a href={`tel:${pat.phone}`} className="text-blue-600 bg-blue-100 hover:bg-blue-200 px-2 py-1 rounded-lg flex items-center gap-1 text-[11px] font-bold shrink-0">
-                                <Phone className="w-3 h-3" /> Ligar
-                              </a>
-                            </div>
-                            <p className="text-[11px] text-slate-600 mt-0.5 truncate">
-                              📍 {pat.address.neighborhood} ({pat.address.villageOrSítio})
-                            </p>
-                            {pat.accessibilityNotes && (
-                              <p className="text-[10px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded mt-1 w-fit">
-                                ⚠️ {pat.accessibilityNotes}
-                              </p>
-                            )}
-                          </div>
-
-                          {hasAlert && (
-                            <div className="bg-amber-200 text-amber-900 p-2 rounded-lg text-[11px] font-bold flex items-center gap-1.5">
-                              <Bell className="w-3.5 h-3.5 animate-bounce shrink-0" />
-                              <div className="min-w-0 truncate">
-                                <span>Consulta terminada às {alertRecord?.timestamp}!</span>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-              </div>
-            );
-          })
-        )}
+        <button
+          onClick={() => setActiveTab('locations')}
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
+            activeTab === 'locations' ? 'bg-amber-600 text-white shadow' : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+          }`}
+        >
+          <MapPin className="w-4 h-4 text-amber-600" />
+          <span>Cadastrar Local Avulso ({locations.length})</span>
+        </button>
       </div>
+
+      {/* TAB: STANDALONE MAP (Fullscreen) */}
+      {activeTab === 'map' && (
+        <div className="fixed inset-0 z-40 bg-slate-900 relative font-['Inter',sans-serif]">
+          <div className="w-full h-full absolute inset-0">
+            <div ref={mapRef} className="w-full h-full absolute inset-0" />
+          </div>
+
+          {/* Floating Top Toolbar over Map */}
+          <div className="absolute top-3 left-3 right-3 z-50 bg-slate-900/90 backdrop-blur-md text-white p-2.5 sm:p-3 flex flex-col sm:flex-row items-center justify-between gap-2.5 border border-slate-700/60 rounded-2xl shadow-2xl">
+            <div className="flex items-center justify-between w-full sm:w-auto gap-3">
+              <span className="font-bold text-xs sm:text-sm text-emerald-400 flex items-center gap-1.5 truncate">
+                <span>🗺️</span> <span className="truncate">Mapa • {activeDriver?.name}</span>
+              </span>
+              <button
+                onClick={() => setAutoCenter(!autoCenter)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold shadow transition-all shrink-0 ${
+                  autoCenter ? 'bg-emerald-600 text-white ring-2 ring-emerald-400/50' : 'bg-slate-700 text-slate-300'
+                }`}
+              >
+                🎯 GPS: {autoCenter ? 'ON' : 'OFF'}
+              </button>
+            </div>
+            
+            <div className="grid grid-cols-3 gap-1.5 sm:flex sm:items-center sm:gap-2 w-full sm:w-auto">
+              <button
+                onClick={() => { setLocationToEdit(null); setIsLocationModalOpen(true); }}
+                className="bg-amber-500 hover:bg-amber-600 text-slate-900 px-2 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold shadow transition-all flex items-center justify-center gap-1 truncate"
+                title="Salvar Localização Avulsa"
+              >
+                <Plus className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden md:inline">Salvar Localização Avulsa</span>
+                <span className="md:hidden truncate">Salvar Local</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  if (currentGpsPos && mapInstanceRef.current) {
+                    mapInstanceRef.current.setView([currentGpsPos.lat, currentGpsPos.lng], 15);
+                  } else if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(pos => {
+                      const lat = pos.coords.latitude;
+                      const lng = pos.coords.longitude;
+                      setCurrentGpsPos({ lat, lng });
+                      if (mapInstanceRef.current) {
+                        mapInstanceRef.current.setView([lat, lng], 15);
+                      }
+                    });
+                  }
+                }}
+                className="bg-blue-600 hover:bg-blue-700 text-white px-2 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold shadow transition-all flex items-center justify-center gap-1 truncate"
+                title="Minha Localização Atual"
+              >
+                <MapPin className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden md:inline">Minha Localização Atual</span>
+                <span className="md:hidden truncate">Meu GPS</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('trips')}
+                className="bg-red-600 hover:bg-red-700 text-white px-3 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-bold shadow transition-all flex items-center justify-center gap-1 shrink-0"
+                title="Sair do Mapa"
+              >
+                <span>🚪 Sair</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: LOCATIONS MANAGEMENT */}
+      {activeTab === 'locations' && (
+        <div className="space-y-3">
+          <div className="bg-slate-900 text-white p-3 rounded-xl flex items-center justify-between shadow">
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setActiveTab('trips')}
+                className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 shadow"
+              >
+                <span>⬅️ Voltar</span>
+              </button>
+              <span className="font-bold text-xs sm:text-sm">📍 Gestão de Localidades Avulsas</span>
+            </div>
+            <button
+              onClick={() => { setLocationToEdit(null); setIsLocationModalOpen(true); }}
+              className="bg-amber-500 hover:bg-amber-600 text-slate-900 px-3.5 py-1.5 rounded-xl text-xs font-bold shadow flex items-center gap-1.5"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Nova Localidade</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {locations.map(loc => (
+              <div key={loc.id} className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3 text-xs flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold ${
+                      loc.type === 'Partida' ? 'bg-blue-100 text-blue-800' :
+                      loc.type === 'Ponto de Apoio' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
+                    }`}>
+                      {loc.type}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button onClick={() => { setLocationToEdit(loc); setIsLocationModalOpen(true); }} className="p-1.5 text-slate-600 hover:text-blue-600 rounded-lg">
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button onClick={() => { if (confirm(`Excluir ${loc.name}?`)) onDeleteLocation(loc.id); }} className="p-1.5 text-slate-600 hover:text-red-600 rounded-lg">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <h4 className="font-bold text-slate-900 text-sm">{loc.name}</h4>
+                  <p className="text-[11px] text-slate-600 mt-1">📍 {loc.address}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB: TRIPS */}
+      {activeTab === 'trips' && (
+        <div className="space-y-3">
+          <PatientLinkShare patients={patients} />
+
+          <div className="space-y-3">
+            <h3 className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
+              <Calendar className="w-4 h-4 text-amber-600" />
+              <span>Fila de Viagens Escaladas ({driverTrips.length})</span>
+            </h3>
+
+            {driverTrips.length === 0 ? (
+              <div className="bg-white rounded-2xl p-8 text-center text-slate-500 border border-slate-200 text-xs">
+                <p className="font-bold text-sm text-slate-800 mb-1">Nenhuma viagem escalada para este motorista nesta data.</p>
+                <p>Verifique com a Secretaria a escala de viagens ou acesse a aba de Mapa GPS.</p>
+              </div>
+            ) : (
+              driverTrips.map(trip => {
+                const tripPatients = patients.filter(p => trip.patientIds.includes(p.id));
+                const isPlanning = planningTripId === trip.id;
+
+                return (
+                  <div key={trip.id} className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+                    
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
+                      <div className="flex items-center gap-3">
+                        <div className="bg-amber-500 text-slate-900 p-2.5 rounded-xl font-bold text-center shrink-0 min-w-[70px]">
+                          <span className="text-[10px] block font-semibold">{trip.date.split('-').reverse().join('/')}</span>
+                          <span className="text-sm">{trip.time}</span>
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="font-bold text-slate-900 text-sm sm:text-base truncate">{trip.destination}</h4>
+                          <p className="text-[11px] text-slate-600 truncate">Motivo: <b>{trip.specialtyOrReason}</b></p>
+                          <p className="text-[11px] text-slate-600 font-medium truncate mt-0.5">
+                            📍 <b>Saída:</b> {trip.departureLocation}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Status update buttons */}
+                      <div className="flex flex-col sm:items-end gap-1.5">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase">Atualizar Status:</span>
+                        <div className="flex flex-wrap gap-1">
+                          {(['boarding', 'departed', 'arrived', 'waiting_return', 'return_started', 'completed'] as TripStatus[]).map(st => (
+                            <button
+                              key={st}
+                              onClick={() => onUpdateTripStatus(trip.id, st)}
+                              className={`text-[10px] px-2.5 py-1 rounded-lg font-bold transition-all ${
+                                trip.status === st
+                                  ? 'bg-amber-500 text-slate-900 shadow-sm'
+                                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                              }`}
+                            >
+                              {st === 'boarding' ? 'Embarque' :
+                               st === 'departed' ? 'Partiu' :
+                               st === 'arrived' ? 'Chegamos' :
+                               st === 'waiting_return' ? 'Aguardando' :
+                               st === 'return_started' ? 'Retornando' : 'Concluída'}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Route Planner toggle button */}
+                    <div className="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
+                      <div className="text-xs text-slate-700 font-semibold flex items-center gap-1.5">
+                        <Navigation className="w-4 h-4 text-emerald-600" />
+                        <span>Planejador de Rota Otimizada & Combustível</span>
+                      </div>
+                      <button
+                        onClick={() => setPlanningTripId(trip.id)}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold shadow transition-all flex items-center gap-1.5"
+                      >
+                        <span>🧭 Abrir GPS Tela Cheia</span>
+                      </button>
+                    </div>
+
+                    {/* Fullscreen Route Planner Modal / Overlay */}
+                    {isPlanning && (
+                      <DriverRoutePlannerMap
+                        trip={trip}
+                        driver={activeDriver}
+                        patients={patients}
+                        onSaveRoute={onSaveRoute}
+                        onClose={() => setPlanningTripId(null)}
+                      />
+                    )}
+
+                    {/* Passengers Queue */}
+                    <div>
+                      <h5 className="font-bold text-[11px] text-slate-700 uppercase mb-2">
+                        Passageiros Escalados ({tripPatients.length}):
+                      </h5>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {tripPatients.map(pat => {
+                          const hasAlert = returnAlerts.some(a => a.tripId === trip.id && a.patientId === pat.id && a.status === 'pending');
+                          const alertRecord = returnAlerts.find(a => a.tripId === trip.id && a.patientId === pat.id);
+
+                          return (
+                            <div key={pat.id} className={`p-3 rounded-xl border flex flex-col justify-between gap-2.5 text-xs ${hasAlert ? 'bg-amber-50 border-amber-300 shadow-sm' : 'bg-slate-50 border-slate-200'}`}>
+                              <div className="min-w-0">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-slate-900 truncate">{pat.fullName}</span>
+                                  <a href={`tel:${pat.phone}`} className="text-blue-600 bg-blue-100 hover:bg-blue-200 px-2.5 py-1 rounded-lg flex items-center gap-1 text-[11px] font-bold shrink-0">
+                                    <Phone className="w-3 h-3" /> Ligar
+                                  </a>
+                                </div>
+                                <p className="text-[11px] text-slate-600 mt-1 truncate">
+                                  📍 {pat.address.neighborhood} ({pat.address.villageOrSítio})
+                                </p>
+                                {pat.accessibilityNotes && (
+                                  <p className="text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded mt-1 w-fit">
+                                    ⚠️ {pat.accessibilityNotes}
+                                  </p>
+                                )}
+                              </div>
+
+                              {hasAlert && (
+                                <div className="bg-amber-200 text-amber-900 p-2 rounded-lg text-[11px] font-bold flex items-center gap-1.5">
+                                  <Bell className="w-3.5 h-3.5 animate-bounce shrink-0" />
+                                  <div className="min-w-0 truncate">
+                                    <span>Consulta terminada às {alertRecord?.timestamp}!</span>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Location Modal */}
+      <LocationModal
+        isOpen={isLocationModalOpen}
+        onClose={() => setIsLocationModalOpen(false)}
+        onSave={onSaveLocation}
+        locationToEdit={locationToEdit}
+      />
 
     </div>
   );

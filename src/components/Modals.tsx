@@ -301,24 +301,30 @@ interface TripModalProps {
   onSave: (trip: Trip) => void;
   drivers: Driver[];
   patients: Patient[];
+  locations: LocationItem[];
+  onSaveLocation: (loc: LocationItem) => void;
   tripToEdit?: Trip | null;
 }
 
-export function TripModal({ isOpen, onClose, onSave, drivers, patients, tripToEdit }: TripModalProps) {
+export function TripModal({ isOpen, onClose, onSave, drivers, patients, locations, onSaveLocation, tripToEdit }: TripModalProps) {
   const [formData, setFormData] = useState<Trip>(
     tripToEdit || {
       id: `trip-${Date.now()}`,
       date: new Date().toISOString().split('T')[0],
       time: '04:00',
-      departureLocation: 'Secretaria Municipal de Saúde de Inhapi',
-      stopPoints: 'Posto de Saúde Central',
-      destination: 'Maceió - AL (HU / HGE / Centros)',
+      departureLocation: locations.find(l => l.type === 'Partida')?.name || 'Inhapi - Sede (SMS)',
+      stopPoints: locations.find(l => l.type === 'Ponto de Apoio')?.name || 'Ponto de Apoio (Base TFD)',
+      destination: locations.find(l => l.type === 'Destino')?.name || 'Hospital Universitário - Maceió',
       specialtyOrReason: 'Consulta / Exames Especializados',
       driverId: drivers[0]?.id || '',
       status: 'scheduled',
       patientIds: []
     }
   );
+
+  const [addingLocationType, setAddingLocationType] = useState<'Partida' | 'Ponto de Apoio' | 'Destino' | null>(null);
+  const [newLocNameInput, setNewLocNameInput] = useState('');
+  const [newLocAddrInput, setNewLocAddrInput] = useState('');
 
   React.useEffect(() => {
     if (tripToEdit) {
@@ -328,16 +334,16 @@ export function TripModal({ isOpen, onClose, onSave, drivers, patients, tripToEd
         id: `trip-${Date.now()}`,
         date: new Date().toISOString().split('T')[0],
         time: '04:00',
-        departureLocation: 'Secretaria Municipal de Saúde de Inhapi',
-        stopPoints: 'Posto de Saúde Central',
-        destination: 'Maceió - AL (HU / HGE / Centros)',
+        departureLocation: locations.find(l => l.type === 'Partida')?.name || 'Inhapi - Sede (SMS)',
+        stopPoints: locations.find(l => l.type === 'Ponto de Apoio')?.name || 'Ponto de Apoio (Base TFD)',
+        destination: locations.find(l => l.type === 'Destino')?.name || 'Hospital Universitário - Maceió',
         specialtyOrReason: 'Consulta / Exames Especializados',
         driverId: drivers[0]?.id || '',
         status: 'scheduled',
         patientIds: []
       });
     }
-  }, [tripToEdit, isOpen, drivers]);
+  }, [tripToEdit, isOpen, drivers, locations]);
 
   if (!isOpen) return null;
 
@@ -354,6 +360,36 @@ export function TripModal({ isOpen, onClose, onSave, drivers, patients, tripToEd
     } else {
       setFormData({ ...formData, patientIds: [...formData.patientIds, patientId] });
     }
+  };
+
+  const handleLocationChange = (field: 'departureLocation' | 'stopPoints' | 'destination', value: string, defaultType: 'Partida' | 'Ponto de Apoio' | 'Destino') => {
+    if (value === '__add_new__') {
+      setAddingLocationType(defaultType);
+      setNewLocNameInput('');
+      setNewLocAddrInput('');
+    } else {
+      setFormData({ ...formData, [field]: value });
+    }
+  };
+
+  const handleSaveNewLocationInline = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newLocNameInput.trim() || !addingLocationType) return;
+    const newLoc: LocationItem = {
+      id: `loc-${Date.now()}`,
+      name: newLocNameInput.trim(),
+      type: addingLocationType,
+      address: newLocAddrInput.trim() || 'Inhapi - AL'
+    };
+    onSaveLocation(newLoc);
+    if (addingLocationType === 'Partida') {
+      setFormData({ ...formData, departureLocation: newLoc.name });
+    } else if (addingLocationType === 'Ponto de Apoio') {
+      setFormData({ ...formData, stopPoints: newLoc.name });
+    } else if (addingLocationType === 'Destino') {
+      setFormData({ ...formData, destination: newLoc.name });
+    }
+    setAddingLocationType(null);
   };
 
   return (
@@ -393,35 +429,47 @@ export function TripModal({ isOpen, onClose, onSave, drivers, patients, tripToEd
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Local de Partida *</label>
-              <input
-                type="text"
+              <select
                 required
                 value={formData.departureLocation}
-                onChange={e => setFormData({ ...formData, departureLocation: e.target.value })}
-                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
-                placeholder="Ex: Secretaria Municipal de Saúde"
-              />
+                onChange={e => handleLocationChange('departureLocation', e.target.value, 'Partida')}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none bg-white font-medium"
+              >
+                <option value="">Selecione o local de partida</option>
+                {locations.filter(l => l.type === 'Partida').map(l => (
+                  <option key={l.id} value={l.name}>{l.name} ({l.address})</option>
+                ))}
+                <option value="__add_new__">➕ Adicionar Nova Localidade de Partida...</option>
+              </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Pontos de Parada Intermediários</label>
-              <input
-                type="text"
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Ponto de Parada Intermediário</label>
+              <select
                 value={formData.stopPoints}
-                onChange={e => setFormData({ ...formData, stopPoints: e.target.value })}
-                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
-                placeholder="Ex: Povoado Leite, Posto Fiscal"
-              />
+                onChange={e => handleLocationChange('stopPoints', e.target.value, 'Ponto de Apoio')}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none bg-white font-medium"
+              >
+                <option value="">Nenhum / Direto</option>
+                {locations.filter(l => l.type === 'Ponto de Apoio').map(l => (
+                  <option key={l.id} value={l.name}>{l.name} ({l.address})</option>
+                ))}
+                <option value="__add_new__">➕ Adicionar Novo Ponto de Apoio...</option>
+              </select>
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Destino / Hospital / Clínica *</label>
-              <input
-                type="text"
+              <select
                 required
                 value={formData.destination}
-                onChange={e => setFormData({ ...formData, destination: e.target.value })}
-                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
-                placeholder="Ex: Hospital Universitário - Maceió / AL"
-              />
+                onChange={e => handleLocationChange('destination', e.target.value, 'Destino')}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none bg-white font-medium"
+              >
+                <option value="">Selecione o destino</option>
+                {locations.filter(l => l.type === 'Destino').map(l => (
+                  <option key={l.id} value={l.name}>{l.name} ({l.address})</option>
+                ))}
+                <option value="__add_new__">➕ Adicionar Novo Destino...</option>
+              </select>
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Especialidade / Motivo *</label>
@@ -569,6 +617,55 @@ export function TripModal({ isOpen, onClose, onSave, drivers, patients, tripToEd
           </div>
         </form>
       </div>
+
+      {addingLocationType && (
+        <div className="fixed inset-0 z-60 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 border">
+            <h3 className="font-bold text-base text-slate-900">
+              Cadastrar Nova Localidade ({addingLocationType})
+            </h3>
+            <form onSubmit={handleSaveNewLocationInline} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Nome da Localidade *</label>
+                <input
+                  type="text"
+                  required
+                  value={newLocNameInput}
+                  onChange={e => setNewLocNameInput(e.target.value)}
+                  placeholder="Ex: Novo Posto / Hospital"
+                  className="w-full px-3 py-2 border rounded-xl text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Endereço / Referência *</label>
+                <input
+                  type="text"
+                  required
+                  value={newLocAddrInput}
+                  onChange={e => setNewLocAddrInput(e.target.value)}
+                  placeholder="Ex: Rua Principal, Inhapi - AL"
+                  className="w-full px-3 py-2 border rounded-xl text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t">
+                <button
+                  type="button"
+                  onClick={() => setAddingLocationType(null)}
+                  className="px-3 py-1.5 border rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow"
+                >
+                  Salvar e Selecionar
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

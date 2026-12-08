@@ -32,6 +32,7 @@ export function DriverRoutePlannerMap({ trip, driver, patients, onSaveRoute, onC
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [currentGpsPos, setCurrentGpsPos] = useState<{ lat: number; lng: number } | null>(null);
   const [routeStats, setRouteStats] = useState<{ distanceKm: string; durationMinutes: number } | null>(null);
+  const [autoCenter, setAutoCenter] = useState(true);
 
   // Modal form state for saving a location
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -167,7 +168,7 @@ export function DriverRoutePlannerMap({ trip, driver, patients, onSaveRoute, onC
             console.warn('Error updating driver live GPS:', e);
           }
 
-          if (mapInstanceRef.current) {
+          if (mapInstanceRef.current && autoCenter) {
             mapInstanceRef.current.setView([lat, lng], 14);
           }
         },
@@ -308,17 +309,19 @@ export function DriverRoutePlannerMap({ trip, driver, patients, onSaveRoute, onC
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900 flex flex-col font-['Inter',sans-serif]">
-      
-      {/* Fullscreen Header with Back Button & External GPS buttons */}
-      <div className="bg-slate-900 text-white px-3 py-2.5 flex flex-wrap items-center justify-between border-b border-slate-800 gap-2 shrink-0">
+    <div className="fixed inset-0 z-50 bg-slate-900 relative font-['Inter',sans-serif]">
+      <div className="w-full h-full absolute inset-0">
+        <div ref={mapRef} className="w-full h-full absolute inset-0" />
+      </div>
+
+      {/* Floating Fullscreen Header with Back Button & External GPS buttons */}
+      <div className="absolute top-3 left-3 right-3 z-50 bg-slate-900/90 backdrop-blur-md text-white px-3 py-2.5 flex flex-wrap items-center justify-between border border-slate-700/60 rounded-2xl shadow-2xl gap-2">
         <div className="flex items-center gap-2">
           <button
             onClick={onClose}
-            className="bg-slate-800 hover:bg-slate-700 text-white p-2 rounded-xl flex items-center gap-1 text-xs font-bold transition-all shadow"
+            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow"
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Voltar</span>
+            <span>⬅️ Voltar</span>
           </button>
           <div>
             <h3 className="font-bold text-xs sm:text-sm text-amber-400">🧭 GPS & Rota • {trip.destination}</h3>
@@ -359,25 +362,24 @@ export function DriverRoutePlannerMap({ trip, driver, patients, onSaveRoute, onC
           </button>
 
           <button
-            onClick={handleOpenGpsModal}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shadow animate-pulse"
+            onClick={() => setAutoCenter(!autoCenter)}
+            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 shadow transition-all ${
+              autoCenter ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-slate-300'
+            }`}
+            title="Ativar ou desativar centralização automática no seu GPS"
           >
-            <Crosshair className="w-3.5 h-3.5" />
-            <span>+ Salvar GPS Atual</span>
+            <span>🎯 Auto-Center: {autoCenter ? 'LIGADO' : 'DESLIGADO'}</span>
           </button>
         </div>
       </div>
 
+
+
       {savedSuccess && (
-        <div className="bg-emerald-600 text-white px-4 py-1.5 text-xs font-bold text-center shrink-0">
+        <div className="absolute top-20 left-3 right-3 z-50 bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs font-bold text-center shadow-lg">
           ✅ Rota e localidade sincronizadas em tempo real com a Secretaria!
         </div>
       )}
-
-      {/* Fullscreen Map Canvas */}
-      <div className="flex-1 relative w-full h-full">
-        <div ref={mapRef} className="w-full h-full absolute inset-0" />
-      </div>
 
       {/* Bottom waypoints summary bar */}
       <div className="bg-slate-900/90 backdrop-blur border-t border-slate-800 p-2.5 shrink-0 max-h-36 overflow-y-auto">

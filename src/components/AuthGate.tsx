@@ -215,10 +215,12 @@ export function AuthGate({
                 <Key className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
                 <input
                   type="text"
+                  autoComplete="off"
+                  name="cpf_or_password"
                   required
                   value={loginInput}
                   onChange={e => setLoginInput(e.target.value)}
-                  placeholder="000.000.000-00 ou 1234"
+                  placeholder="Digite seu CPF ou Senha"
                   className="w-full pl-10 pr-3 py-2.5 sm:py-3 border rounded-xl sm:rounded-2xl text-sm font-semibold tracking-wider text-slate-900 focus:ring-2 focus:ring-blue-600 focus:outline-none shadow-sm"
                 />
               </div>
