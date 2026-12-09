@@ -105,23 +105,42 @@ export function DriverPortal({
     };
   }, [activeDriver?.id, autoCenter]);
 
-  // Standalone map effect
+  const [mapTheme, setMapTheme] = useState<'light' | 'dark'>('light');
+  const [searchQuery, setSearchQuery] = useState('');
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const gpsMarkerRef = useRef<L.Marker | null>(null);
+
+  // Cleanup map when leaving map tab to prevent DOM artifacts
+  useEffect(() => {
+    if (activeTab !== 'map') {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+        tileLayerRef.current = null;
+      }
+    }
+  }, [activeTab]);
+
+  // Standalone map effect (runs once on open or locations change)
   useEffect(() => {
     if (activeTab !== 'map' || !mapRef.current) return;
 
     if (!mapInstanceRef.current) {
       const center = currentGpsPos ? [currentGpsPos.lat, currentGpsPos.lng] : [-9.3245, -37.7680];
-      const map = L.map(mapRef.current).setView(center as [number, number], 13);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      const map = L.map(mapRef.current, { zoomControl: false }).setView(center as [number, number], 13);
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+      const layer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors'
       }).addTo(map);
 
+      tileLayerRef.current = layer;
       mapInstanceRef.current = map;
     }
 
     const map = mapInstanceRef.current;
     map.eachLayer(layer => {
-      if (!(layer instanceof L.TileLayer)) {
+      if (layer instanceof L.Marker || layer instanceof L.CircleMarker) {
         map.removeLayer(layer);
       }
     });
@@ -133,8 +152,9 @@ export function DriverPortal({
         iconSize: [32, 32],
         iconAnchor: [16, 16]
       });
-      L.marker([currentGpsPos.lat, currentGpsPos.lng], { icon: gpsIcon }).addTo(map)
-        .bindPopup(`<b>Sua Posição GPS Atual</b><br>${activeDriver?.name}`);
+      const marker = L.marker([currentGpsPos.lat, currentGpsPos.lng], { icon: gpsIcon }).addTo(map)
+        .bindPopup(`<b>Sua Posição GPS Atual</b><br>${activeDriver?.name}<br><div style="margin-top:6px; display:flex; gap:4px;"><a href="https://www.google.com/maps/dir/?api=1&destination=${currentGpsPos.lat},${currentGpsPos.lng}&travelmode=driving" target="_blank" style="background:#2563eb; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🧭 Google Maps</a><a href="https://www.waze.com/ul?ll=${currentGpsPos.lat},${currentGpsPos.lng}&navigate=yes" target="_blank" style="background:#0284c7; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🚗 Waze</a></div>`);
+      gpsMarkerRef.current = marker;
     }
 
     locations.forEach(loc => {
@@ -147,13 +167,140 @@ export function DriverPortal({
           iconAnchor: [13, 13]
         });
         L.marker([loc.lat, loc.lng], { icon }).addTo(map)
-          .bindPopup(`<b>${loc.name}</b><br><b>Tipo:</b> ${loc.type}<br>${loc.address}`);
+          .bindPopup(`<b>${loc.name}</b><br><b>Tipo:</b> ${loc.type}<br>${loc.address}<br><div style="margin-top:6px; display:flex; gap:4px;"><a href="https://www.google.com/maps/dir/?api=1&destination=${loc.lat},${loc.lng}&travelmode=driving" target="_blank" style="background:#2563eb; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🧭 Google Maps</a><a href="https://www.waze.com/ul?ll=${loc.lat},${loc.lng}&navigate=yes" target="_blank" style="background:#0284c7; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🚗 Waze</a></div>`);
       }
     });
 
     setTimeout(() => { map.invalidateSize(); }, 250);
 
-  }, [activeTab, currentGpsPos, locations, activeDriver]);
+  }, [activeTab, locations]);
+
+  // Smooth live GPS position updates without map blinking
+  useEffect(() => {
+    if (!mapInstanceRef.current || !currentGpsPos) return;
+    if (gpsMarkerRef.current) {
+      gpsMarkerRef.current.setLatLng([currentGpsPos.lat, currentGpsPos.lng]);
+    }
+    if (autoCenter && mapInstanceRef.current) {
+      mapInstanceRef.current.setView([currentGpsPos.lat, currentGpsPos.lng], mapInstanceRef.current.getZoom());
+    }
+  }, [currentGpsPos, autoCenter]);
+
+  const isMapActive = activeTab === 'map';
+
+  if (isMapActive) {
+    return (
+      <div className="fixed inset-0 z-50 bg-slate-900 font-['Inter',sans-serif]">
+        <div ref={mapRef} className={`w-full h-full absolute inset-0 z-0 ${mapTheme === 'dark' ? 'dark-map' : ''}`} />
+
+        {/* Floating Top Toolbar over Map (narrow & compact for small mobile screens) */}
+        <div className="absolute top-2 left-2 right-2 z-50 bg-slate-900/90 backdrop-blur-md text-white px-2 py-1.5 flex items-center justify-between gap-1 border border-slate-700/60 rounded-xl shadow-2xl overflow-x-auto scrollbar-none">
+          {/* Search location input */}
+          <div className="flex items-center gap-1 bg-slate-800 px-1.5 py-0.5 rounded-lg border border-slate-700 shrink-0">
+            <input
+              type="text"
+              placeholder="Buscar local..."
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              onKeyDown={async (e) => {
+                if (e.key === 'Enter' && searchQuery.trim()) {
+                  try {
+                    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}`);
+                    const data = await res.json();
+                    if (data && data.length > 0) {
+                      const { lat, lon, display_name } = data[0];
+                      const nLat = parseFloat(lat);
+                      const nLng = parseFloat(lon);
+                      if (mapInstanceRef.current) {
+                        mapInstanceRef.current.setView([nLat, nLng], 15);
+                        L.marker([nLat, nLng]).addTo(mapInstanceRef.current)
+                          .bindPopup(`<b>${display_name}</b><br><div style="margin-top:6px; display:flex; gap:4px;"><a href="https://www.google.com/maps/dir/?api=1&destination=${nLat},${nLng}&travelmode=driving" target="_blank" style="background:#2563eb; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🧭 Google Maps</a><a href="https://www.waze.com/ul?ll=${nLat},${nLng}&navigate=yes" target="_blank" style="background:#0284c7; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🚗 Waze</a></div>`).openPopup();
+                      }
+                    } else {
+                      alert('Local não encontrado.');
+                    }
+                  } catch (err) {
+                    console.error(err);
+                  }
+                }
+              }}
+              className="bg-transparent text-white text-[10px] placeholder-slate-400 focus:outline-none w-20 sm:w-28"
+            />
+            <button
+              onClick={async () => {
+                if (!searchQuery.trim()) return;
+                try {
+                  const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}`);
+                  const data = await res.json();
+                  if (data && data.length > 0) {
+                    const { lat, lon, display_name } = data[0];
+                    const nLat = parseFloat(lat);
+                    const nLng = parseFloat(lon);
+                    if (mapInstanceRef.current) {
+                      mapInstanceRef.current.setView([nLat, nLng], 15);
+                      L.marker([nLat, nLng]).addTo(mapInstanceRef.current)
+                        .bindPopup(`<b>${display_name}</b><br><div style="margin-top:6px; display:flex; gap:4px;"><a href="https://www.google.com/maps/dir/?api=1&destination=${nLat},${nLng}&travelmode=driving" target="_blank" style="background:#2563eb; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🧭 Google Maps</a><a href="https://www.waze.com/ul?ll=${nLat},${nLng}&navigate=yes" target="_blank" style="background:#0284c7; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🚗 Waze</a></div>`).openPopup();
+                    }
+                  } else {
+                    alert('Local não encontrado.');
+                  }
+                } catch (err) {
+                  console.error(err);
+                }
+              }}
+              className="text-amber-400 text-xs font-bold"
+            >
+              🔍
+            </button>
+          </div>
+          
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              onClick={() => setMapTheme(mapTheme === 'light' ? 'dark' : 'light')}
+              className="bg-slate-700 hover:bg-slate-600 text-white px-1.5 py-1 rounded-lg text-[10px] font-bold shadow transition-all"
+              title="Tema Claro / Escuro"
+            >
+              {mapTheme === 'light' ? '🌙' : '☀️'}
+            </button>
+
+            <button
+              onClick={() => setAutoCenter(!autoCenter)}
+              className={`px-1.5 py-1 rounded-lg text-[10px] font-bold shadow transition-all ${
+                autoCenter ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-slate-300'
+              }`}
+              title="Auto-Center GPS"
+            >
+              🎯{autoCenter ? 'ON' : 'OFF'}
+            </button>
+
+            <button
+              onClick={() => { setLocationToEdit(null); setIsLocationModalOpen(true); }}
+              className="bg-amber-500 hover:bg-amber-600 text-slate-900 px-1.5 py-1 rounded-lg text-[10px] font-bold shadow transition-all"
+              title="Salvar Localidade"
+            >
+              +Salvar
+            </button>
+
+            <button
+              onClick={() => setActiveTab('trips')}
+              className="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded-lg text-[10px] font-bold shadow transition-all"
+              title="Sair"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        {/* Location Modal */}
+        <LocationModal
+          isOpen={isLocationModalOpen}
+          onClose={() => setIsLocationModalOpen(false)}
+          onSave={onSaveLocation}
+          locationToEdit={locationToEdit}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-2 sm:px-4 py-3 sm:py-5 space-y-4 font-['Inter',sans-serif]">
@@ -201,36 +348,7 @@ export function DriverPortal({
         </div>
       </div>
 
-      {/* GPS Manual Update & Auto-Center Bar */}
-      <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Navigation className="w-5 h-5 text-amber-600 shrink-0" />
-          <div className="min-w-0">
-            <h4 className="font-bold text-xs sm:text-sm text-slate-900 truncate">Rastreamento GPS em Tempo Real</h4>
-            <p className="text-[11px] text-slate-500 truncate">Sua posição exata é transmitida para a Secretaria e Pacientes.</p>
-          </div>
-        </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-          <button
-            onClick={() => setAutoCenter(!autoCenter)}
-            className={`px-3 py-2 rounded-xl text-xs font-bold shadow transition-all ${
-              autoCenter ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'
-            }`}
-          >
-            🎯 Auto-Center: {autoCenter ? 'LIGADO' : 'DESLIGADO'}
-          </button>
-
-          <button
-            onClick={handleUpdateGpsNow}
-            disabled={updatingGps === activeDriver?.id}
-            className="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow transition-all flex items-center gap-1.5 shrink-0"
-          >
-            <Navigation className={`w-3.5 h-3.5 ${updatingGps === activeDriver?.id ? 'animate-spin' : ''}`} />
-            <span>{updatingGps === activeDriver?.id ? 'Obtendo GPS...' : '📍 Atualizar GPS'}</span>
-          </button>
-        </div>
-      </div>
 
       {/* Driver Alerts Banner */}
       {driverAlerts.length > 0 && (
@@ -252,7 +370,7 @@ export function DriverPortal({
         <div className="bg-slate-900 text-white p-3.5 rounded-2xl flex items-center justify-between shadow-md">
           <button
             onClick={() => setActiveTab('trips')}
-            className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow"
+            className="bg-amber-600 hover:bg-amber-700 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow"
           >
             <span>⬅️ Voltar para Fila de Viagens</span>
           </button>
@@ -260,106 +378,39 @@ export function DriverPortal({
       )}
 
       {/* Driver Navigation Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-slate-200 scrollbar-none">
+      <div className="grid grid-cols-3 gap-1.5 w-full">
         <button
           onClick={() => setActiveTab('trips')}
-          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
+          className={`px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1 ${
             activeTab === 'trips' ? 'bg-amber-600 text-white shadow' : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
           }`}
         >
-          <Calendar className="w-4 h-4" />
-          <span>Fila de Viagens ({driverTrips.length})</span>
+          <Calendar className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Fila ({driverTrips.length})</span>
         </button>
 
         <button
           onClick={() => setActiveTab('map')}
-          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
-            activeTab === 'map' ? 'bg-amber-600 text-white shadow' : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+          className={`px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1 ${
+            (activeTab as string) === 'map' ? 'bg-amber-600 text-white shadow' : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
           }`}
         >
-          <Globe className="w-4 h-4 text-emerald-600" />
-          <span>🗺️ Mapa GPS & Locais Avulsos</span>
+          <Globe className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+          <span className="truncate">Mapa GPS</span>
         </button>
 
         <button
           onClick={() => setActiveTab('locations')}
-          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
+          className={`px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1 ${
             activeTab === 'locations' ? 'bg-amber-600 text-white shadow' : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
           }`}
         >
-          <MapPin className="w-4 h-4 text-amber-600" />
-          <span>Cadastrar Local Avulso ({locations.length})</span>
+          <MapPin className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+          <span className="truncate">Locais ({locations.length})</span>
         </button>
       </div>
 
-      {/* TAB: STANDALONE MAP (Fullscreen) */}
-      {activeTab === 'map' && (
-        <div className="fixed inset-0 z-40 bg-slate-900 relative font-['Inter',sans-serif]">
-          <div className="w-full h-full absolute inset-0">
-            <div ref={mapRef} className="w-full h-full absolute inset-0" />
-          </div>
 
-          {/* Floating Top Toolbar over Map */}
-          <div className="absolute top-3 left-3 right-3 z-50 bg-slate-900/90 backdrop-blur-md text-white p-2.5 sm:p-3 flex flex-col sm:flex-row items-center justify-between gap-2.5 border border-slate-700/60 rounded-2xl shadow-2xl">
-            <div className="flex items-center justify-between w-full sm:w-auto gap-3">
-              <span className="font-bold text-xs sm:text-sm text-emerald-400 flex items-center gap-1.5 truncate">
-                <span>🗺️</span> <span className="truncate">Mapa • {activeDriver?.name}</span>
-              </span>
-              <button
-                onClick={() => setAutoCenter(!autoCenter)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold shadow transition-all shrink-0 ${
-                  autoCenter ? 'bg-emerald-600 text-white ring-2 ring-emerald-400/50' : 'bg-slate-700 text-slate-300'
-                }`}
-              >
-                🎯 GPS: {autoCenter ? 'ON' : 'OFF'}
-              </button>
-            </div>
-            
-            <div className="grid grid-cols-3 gap-1.5 sm:flex sm:items-center sm:gap-2 w-full sm:w-auto">
-              <button
-                onClick={() => { setLocationToEdit(null); setIsLocationModalOpen(true); }}
-                className="bg-amber-500 hover:bg-amber-600 text-slate-900 px-2 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold shadow transition-all flex items-center justify-center gap-1 truncate"
-                title="Salvar Localização Avulsa"
-              >
-                <Plus className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden md:inline">Salvar Localização Avulsa</span>
-                <span className="md:hidden truncate">Salvar Local</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  if (currentGpsPos && mapInstanceRef.current) {
-                    mapInstanceRef.current.setView([currentGpsPos.lat, currentGpsPos.lng], 15);
-                  } else if (navigator.geolocation) {
-                    navigator.geolocation.getCurrentPosition(pos => {
-                      const lat = pos.coords.latitude;
-                      const lng = pos.coords.longitude;
-                      setCurrentGpsPos({ lat, lng });
-                      if (mapInstanceRef.current) {
-                        mapInstanceRef.current.setView([lat, lng], 15);
-                      }
-                    });
-                  }
-                }}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-2 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold shadow transition-all flex items-center justify-center gap-1 truncate"
-                title="Minha Localização Atual"
-              >
-                <MapPin className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden md:inline">Minha Localização Atual</span>
-                <span className="md:hidden truncate">Meu GPS</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('trips')}
-                className="bg-red-600 hover:bg-red-700 text-white px-3 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-bold shadow transition-all flex items-center justify-center gap-1 shrink-0"
-                title="Sair do Mapa"
-              >
-                <span>🚪 Sair</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* TAB: LOCATIONS MANAGEMENT */}
       {activeTab === 'locations' && (

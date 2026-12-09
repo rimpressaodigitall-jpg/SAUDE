@@ -840,7 +840,7 @@ export function LocationModal({ isOpen, onClose, onSave, locationToEdit }: Locat
   React.useEffect(() => {
     if (locationToEdit) {
       setFormData(locationToEdit);
-    } else {
+    } else if (isOpen) {
       setFormData({
         id: `loc-${Date.now()}`,
         name: '',
@@ -849,6 +849,19 @@ export function LocationModal({ isOpen, onClose, onSave, locationToEdit }: Locat
         lat: -9.3245,
         lng: -37.7680
       });
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            setFormData(prev => ({
+              ...prev,
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude
+            }));
+          },
+          (err) => console.warn('Geolocation error in LocationModal:', err),
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      }
     }
   }, [locationToEdit, isOpen]);
 
@@ -891,12 +904,27 @@ export function LocationModal({ isOpen, onClose, onSave, locationToEdit }: Locat
             <select
               required
               value={formData.type}
-              onChange={e => setFormData({ ...formData, type: e.target.value as LocationItem['type'] })}
+              onChange={e => {
+                const val = e.target.value;
+                if (val === '__add_new_type__') {
+                  const custom = prompt('Digite o nome do novo tipo de localidade (ex: Clínica, Posto de Saúde, Sítio, Residência):');
+                  if (custom && custom.trim()) {
+                    setFormData({ ...formData, type: custom.trim() as any });
+                  }
+                } else {
+                  setFormData({ ...formData, type: val as any });
+                }
+              }}
               className="w-full px-3 py-2 border rounded-xl text-sm font-semibold bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none"
             >
               <option value="Partida">1 - Local de Partida</option>
               <option value="Ponto de Apoio">2 - Ponto de Parada Intermediária / Ponto de Apoio</option>
               <option value="Destino">3 - Destinos</option>
+              <option value="Clínica">Clínica</option>
+              <option value="Posto de Saúde">Posto de Saúde</option>
+              <option value="Residência / Sítio">Residência / Sítio</option>
+              <option value="Laboratório">Laboratório</option>
+              <option value="__add_new_type__">➕ Adicionar Novo Tipo de Localidade...</option>
             </select>
           </div>
 
