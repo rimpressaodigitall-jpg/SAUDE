@@ -1,44 +1,56 @@
 {
   "entities": {
     "Patient": {
+      "title": "Patient",
+      "description": "Paciente cadastrado no TFD de Inhapi - AL",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
         "fullName": { "type": "string", "maxLength": 120 },
-        "cpf": { "type": "string", "maxLength": 14 },
-        "cns": { "type": "string", "maxLength": 25 },
+        "cpf": { "type": "string", "maxLength": 20 },
+        "cns": { "type": "string", "maxLength": 30 },
         "birthDate": { "type": "string" },
-        "phone": { "type": "string", "maxLength": 20 },
+        "phone": { "type": "string", "maxLength": 25 },
         "companion": { "type": "string", "maxLength": 100 },
         "accessibilityNotes": { "type": "string", "maxLength": 300 },
+        "departureLocation": { "type": "string", "maxLength": 120 },
+        "intermediateStop": { "type": "string", "maxLength": 120 },
+        "destination": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string" },
         "address": {
           "type": "object",
           "properties": {
-            "street": { "type": "string", "maxLength": 100 },
+            "street": { "type": "string", "maxLength": 120 },
             "number": { "type": "string", "maxLength": 20 },
-            "neighborhood": { "type": "string", "maxLength": 60 },
-            "villageOrSítio": { "type": "string", "maxLength": 60 },
+            "neighborhood": { "type": "string", "maxLength": 80 },
+            "villageOrSítio": { "type": "string", "maxLength": 80 },
             "reference": { "type": "string", "maxLength": 150 },
-            "city": { "type": "string", "maxLength": 50 }
-          },
-          "required": ["street", "neighborhood", "city"]
+            "city": { "type": "string", "maxLength": 60 }
+          }
         }
       },
-      "required": ["fullName", "cpf", "phone"]
+      "required": ["id", "fullName", "cpf", "phone"]
     },
     "Driver": {
+      "title": "Driver",
+      "description": "Motorista e veículo da frota TFD",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
         "name": { "type": "string", "maxLength": 100 },
-        "phone": { "type": "string", "maxLength": 20 },
-        "vehicle": { "type": "string", "maxLength": 60 },
-        "licensePlate": { "type": "string", "maxLength": 15 },
-        "active": { "type": "boolean" }
+        "cpf": { "type": "string", "maxLength": 20 },
+        "phone": { "type": "string", "maxLength": 25 },
+        "vehicle": { "type": "string", "maxLength": 80 },
+        "licensePlate": { "type": "string", "maxLength": 20 },
+        "active": { "type": "boolean" },
+        "currentLat": { "type": "number" },
+        "currentLng": { "type": "number" }
       },
-      "required": ["name", "phone", "vehicle"]
+      "required": ["id", "name", "phone", "vehicle"]
     },
     "Trip": {
+      "title": "Trip",
+      "description": "Viagem médica agendada no TFD",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
@@ -47,17 +59,19 @@
         "departureLocation": { "type": "string", "maxLength": 120 },
         "stopPoints": { "type": "string", "maxLength": 200 },
         "destination": { "type": "string", "maxLength": 120 },
-        "specialtyOrReason": { "type": "string", "maxLength": 100 },
+        "specialtyOrReason": { "type": "string", "maxLength": 120 },
         "driverId": { "type": "string" },
         "status": { "type": "string", "maxLength": 30 },
-        "patientIds": {
-          "type": "array",
-          "items": { "type": "string" }
-        }
+        "patientIds": { "type": "array" },
+        "destinationLat": { "type": "number" },
+        "destinationLng": { "type": "number" },
+        "routeWaypoints": { "type": "array" }
       },
-      "required": ["date", "time", "departureLocation", "destination"]
+      "required": ["id", "date", "time", "departureLocation", "destination"]
     },
     "TripPatientStatus": {
+      "title": "TripPatientStatus",
+      "description": "Status individual do paciente em uma viagem",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
@@ -71,6 +85,8 @@
       "required": ["tripId", "patientId", "status"]
     },
     "ReturnAlert": {
+      "title": "ReturnAlert",
+      "description": "Alerta de término de consulta para retorno",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
@@ -82,34 +98,79 @@
         "status": { "type": "string", "maxLength": 20 },
         "driverId": { "type": "string" }
       },
-      "required": ["tripId", "patientId", "patientName", "timestamp"]
+      "required": ["id", "tripId", "patientId", "patientName", "timestamp"]
+    },
+    "SecretariatUser": {
+      "title": "SecretariatUser",
+      "description": "Operador da Secretaria Municipal de Saúde",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "maxLength": 120 },
+        "cpf": { "type": "string", "maxLength": 20 },
+        "email": { "type": "string", "maxLength": 120 },
+        "password": { "type": "string", "maxLength": 100 },
+        "mustChangePassword": { "type": "boolean" },
+        "roleTitle": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["id", "name", "cpf", "email"]
+    },
+    "LocationItem": {
+      "title": "LocationItem",
+      "description": "Localidade de partida, ponto de apoio ou destino TFD",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "maxLength": 150 },
+        "type": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 200 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" }
+      },
+      "required": ["id", "name", "type", "address"]
+    },
+    "AppSetting": {
+      "title": "AppSetting",
+      "description": "Configurações gerais do sistema TFD",
+      "type": "object",
+      "properties": {
+        "maintenancePassword": { "type": "string", "maxLength": 100 },
+        "mustChangePassword": { "type": "boolean" }
+      }
     }
   },
   "firestore": {
-    "patients": {
-      "schema": "Patient",
-      "read": "request.auth != null",
-      "write": "request.auth != null"
+    "patients/{patientId}": {
+      "schema": { "$ref": "#/entities/Patient" },
+      "description": "Cadastro de pacientes TFD"
     },
-    "drivers": {
-      "schema": "Driver",
-      "read": "request.auth != null",
-      "write": "request.auth != null"
+    "drivers/{driverId}": {
+      "schema": { "$ref": "#/entities/Driver" },
+      "description": "Motoristas e localização GPS em tempo real"
     },
-    "trips": {
-      "schema": "Trip",
-      "read": "request.auth != null",
-      "write": "request.auth != null"
+    "trips/{tripId}": {
+      "schema": { "$ref": "#/entities/Trip" },
+      "description": "Viagens e rotas TFD"
     },
-    "trip_patients": {
-      "schema": "TripPatientStatus",
-      "read": "request.auth != null",
-      "write": "request.auth != null"
+    "trip_patients/{statusId}": {
+      "schema": { "$ref": "#/entities/TripPatientStatus" },
+      "description": "Status dos pacientes nas viagens"
     },
-    "return_alerts": {
-      "schema": "ReturnAlert",
-      "read": "request.auth != null",
-      "write": "request.auth != null"
+    "return_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/ReturnAlert" },
+      "description": "Avisos de retorno enviados pelos pacientes"
+    },
+    "secretaries/{secretaryId}": {
+      "schema": { "$ref": "#/entities/SecretariatUser" },
+      "description": "Usuários da secretaria de saúde"
+    },
+    "locations/{locationId}": {
+      "schema": { "$ref": "#/entities/LocationItem" },
+      "description": "Locais de partida, apoio e destino"
+    },
+    "settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSetting" },
+      "description": "Configurações globais do sistema"
     }
   }
 }

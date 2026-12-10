@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Shield, Truck, Users, Wrench, Lock, Key, ArrowRight, HeartPulse, CheckCircle2 } from 'lucide-react';
 import { UserRole, SecretariatUser, Driver, Patient } from '../types';
+import { saveMaintenancePasswordToFirestore } from '../firebase';
 
 interface AuthGateProps {
   currentRole: UserRole;
@@ -110,7 +111,7 @@ export function AuthGate({
     }
   };
 
-  const handleSaveNewMaintenancePass = (e: React.FormEvent) => {
+  const handleSaveNewMaintenancePass = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newMaintenancePass.length < 4) {
       setErrorMsg('A nova senha deve ter pelo menos 4 caracteres.');
@@ -118,6 +119,11 @@ export function AuthGate({
     }
     localStorage.setItem('inhapi_maintenance_pass', newMaintenancePass);
     localStorage.setItem('inhapi_maintenance_must_change', 'false');
+    try {
+      await saveMaintenancePasswordToFirestore(newMaintenancePass);
+    } catch (err) {
+      console.warn('Erro ao salvar senha de manutenção no Firestore:', err);
+    }
     setIsMaintenanceChangingPass(false);
     setRole('maintenance');
     onLoginSuccess('maintenance');

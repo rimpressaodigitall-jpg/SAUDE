@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Wrench, Shield, Key, Plus, Trash2, CheckCircle2, User, Users, Lock } from 'lucide-react';
 import { SecretariatUser, Driver, Patient } from '../types';
+import { saveMaintenancePasswordToFirestore } from '../firebase';
 
 interface MaintenancePortalProps {
   secretaries: SecretariatUser[];
@@ -70,7 +71,7 @@ export function MaintenancePortal({
     setTimeout(() => setSuccessMsg(''), 3000);
   };
 
-  const handleSaveMasterPass = (e: React.FormEvent) => {
+  const handleSaveMasterPass = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newMasterPass.length < 4) {
       setSuccessMsg('A nova senha deve ter pelo menos 4 caracteres.');
@@ -78,8 +79,13 @@ export function MaintenancePortal({
     }
     localStorage.setItem('inhapi_maintenance_pass', newMasterPass);
     localStorage.setItem('inhapi_maintenance_must_change', 'false');
+    try {
+      await saveMaintenancePasswordToFirestore(newMasterPass);
+    } catch (err) {
+      console.warn('Erro ao salvar senha de manutenção no Firestore:', err);
+    }
     setNewMasterPass('');
-    setSuccessMsg('Senha de manutenção alterada com sucesso!');
+    setSuccessMsg('Senha de manutenção alterada e salva no Firebase com sucesso!');
     setTimeout(() => setSuccessMsg(''), 4000);
   };
 

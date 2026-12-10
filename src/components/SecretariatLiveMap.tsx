@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { Trip, Driver, Patient } from '../types';
-import { Truck, MapPin, User, Navigation } from 'lucide-react';
+import { Maximize2, Minimize2 } from 'lucide-react';
 
 interface SecretariatLiveMapProps {
   trips: Trip[];
@@ -13,6 +13,7 @@ interface SecretariatLiveMapProps {
 export function SecretariatLiveMap({ trips, drivers, patients, selectedDate }: SecretariatLiveMapProps) {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const todayTrips = trips.filter(t => t.date === selectedDate);
 
@@ -38,10 +39,20 @@ export function SecretariatLiveMap({ trips, drivers, patients, selectedDate }: S
   };
 
   useEffect(() => {
+    return () => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (!mapRef.current) return;
 
     if (!mapInstanceRef.current) {
-      const map = L.map(mapRef.current).setView([-9.3245, -37.7680], 9);
+      const map = L.map(mapRef.current, { zoomControl: false }).setView([-9.3245, -37.7680], 9);
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors'
       }).addTo(map);
@@ -113,21 +124,29 @@ export function SecretariatLiveMap({ trips, drivers, patients, selectedDate }: S
       }
     });
 
-    setTimeout(() => {
-      map.invalidateSize();
-    }, 250);
+    const timer = setTimeout(() => {
+      mapInstanceRef.current?.invalidateSize();
+    }, 200);
 
-  }, [todayTrips, drivers, patients, selectedDate]);
+    return () => clearTimeout(timer);
+  }, [todayTrips, drivers, patients, selectedDate, isFullscreen]);
 
   return (
     <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <h3 className="font-bold text-slate-800 text-sm sm:text-base flex items-center gap-2">
             🗺️ Rastreamento de Veículos em Tempo Real (Secretaria de Saúde)
           </h3>
-          <p className="text-xs text-slate-500">Visualização ao vivo com ícones específicos por tipo de veículo (Ônibus, Van, Carro, Ambulância) e locais (Hospital, Clínica, etc.).</p>
+          <p className="text-xs text-slate-500">Visualização ao vivo com ícones específicos por tipo de veículo e locais.</p>
         </div>
+        <button
+          onClick={() => setIsFullscreen(true)}
+          className="bg-blue-900 hover:bg-blue-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow flex items-center gap-1.5"
+        >
+          <Maximize2 className="w-3.5 h-3.5" />
+          <span>Mapa Tela Cheia</span>
+        </button>
       </div>
 
       {/* Active Drivers Telemetry Legend */}
@@ -152,8 +171,33 @@ export function SecretariatLiveMap({ trips, drivers, patients, selectedDate }: S
         })}
       </div>
 
-      <div className="w-full h-80 md:h-[480px] rounded-xl overflow-hidden border border-slate-200 relative">
+      {/* Map Container (Inline or True Fullscreen with Top-Corner Floating Bar) */}
+      <div className={isFullscreen ? 'fixed inset-0 z-[60] w-screen h-screen bg-slate-900' : 'w-full h-80 md:h-[480px] rounded-xl overflow-hidden border border-slate-200 relative'}>
         <div ref={mapRef} className="w-full h-full" />
+
+        {/* Floating Top-Corner Toolbar */}
+        <div className="absolute top-2.5 right-2.5 z-[70] bg-slate-900/90 backdrop-blur-md text-white p-2 rounded-2xl border border-slate-700/70 shadow-2xl flex items-center gap-2">
+          <span className="text-xs font-bold text-emerald-400 px-2 hidden sm:inline">
+            🗺️ Frota em Tempo Real ({drivers.filter(d => d.active).length})
+          </span>
+          {isFullscreen ? (
+            <button
+              onClick={() => setIsFullscreen(false)}
+              className="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 shadow"
+            >
+              <Minimize2 className="w-3.5 h-3.5" />
+              <span>🚪 Sair da Tela Cheia</span>
+            </button>
+          ) : (
+            <button
+              onClick={() => setIsFullscreen(true)}
+              className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 shadow"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              <span>Tela Cheia</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

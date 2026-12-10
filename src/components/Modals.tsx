@@ -65,7 +65,7 @@ export function PatientModal({ isOpen, onClose, onSave, patientToEdit }: Patient
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-100 my-8">
         <div className="bg-blue-900 text-white px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -329,7 +329,7 @@ export function TripModal({ isOpen, onClose, onSave, drivers, patients, location
   React.useEffect(() => {
     if (tripToEdit) {
       setFormData(tripToEdit);
-    } else {
+    } else if (isOpen) {
       setFormData({
         id: `trip-${Date.now()}`,
         date: new Date().toISOString().split('T')[0],
@@ -343,7 +343,7 @@ export function TripModal({ isOpen, onClose, onSave, drivers, patients, location
         patientIds: []
       });
     }
-  }, [tripToEdit, isOpen, drivers, locations]);
+  }, [tripToEdit, isOpen]);
 
   if (!isOpen) return null;
 
@@ -393,7 +393,7 @@ export function TripModal({ isOpen, onClose, onSave, drivers, patients, location
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-100 my-8">
         <div className="bg-blue-900 text-white px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -619,7 +619,7 @@ export function TripModal({ isOpen, onClose, onSave, drivers, patients, location
       </div>
 
       {addingLocationType && (
-        <div className="fixed inset-0 z-60 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[95] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 border">
             <h3 className="font-bold text-base text-slate-900">
               Cadastrar Nova Localidade ({addingLocationType})
@@ -715,7 +715,7 @@ export function DriverModal({ isOpen, onClose, onSave, driverToEdit }: DriverMod
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-100 my-8">
         <div className="bg-blue-900 text-white px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -874,7 +874,7 @@ export function LocationModal({ isOpen, onClose, onSave, locationToEdit }: Locat
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-100 my-8">
         <div className="bg-blue-900 text-white px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
