@@ -7,7 +7,7 @@ import { useState, useEffect } from 'react';
 import { 
   collection, doc, setDoc, deleteDoc, onSnapshot, updateDoc, getDocs 
 } from 'firebase/firestore';
-import { db, testConnection } from './firebase';
+import { db, testConnection, sanitizeForFirestore, buildFirestoreErrorInfo, OperationType } from './firebase';
 import { UserRole, Patient, Driver, Trip, ReturnAlert, SecretariatUser, TripStatus, LocationItem } from './types';
 import { 
   INITIAL_PATIENTS, INITIAL_DRIVERS, INITIAL_TRIPS, INITIAL_RETURN_ALERTS, INITIAL_SECRETARIES 
@@ -33,6 +33,13 @@ export default function App() {
   const [activeSecretaryId, setActiveSecretaryId] = useState<string>(INITIAL_SECRETARIES[0].id);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [isFirebaseConnected, setIsFirebaseConnected] = useState<boolean>(true);
+  const [dbError, setDbError] = useState<string | null>(null);
+
+  const reportFirestoreError = (error: unknown, operationType: OperationType, path: string | null) => {
+    const info = buildFirestoreErrorInfo(error, operationType, path);
+    console.error('Firestore Error: ', JSON.stringify(info));
+    setDbError(`Erro ao sincronizar (${path || 'firestore'}): ${info.error}`);
+  };
 
   // Data states
   const [patients, setPatients] = useState<Patient[]>(INITIAL_PATIENTS);
@@ -170,152 +177,131 @@ export default function App() {
 
   // CRUD operations
   const handleSavePatient = async (patient: Patient) => {
+    const clean = sanitizeForFirestore(patient);
     try {
-      await setDoc(doc(db, 'patients', patient.id), patient);
+      await setDoc(doc(db, 'patients', clean.id), clean);
+      setDbError(null);
     } catch (e) {
-      console.error('Error saving patient:', e);
-      setPatients(prev => {
-        const idx = prev.findIndex(p => p.id === patient.id);
-        if (idx >= 0) {
-          const copy = [...prev];
-          copy[idx] = patient;
-          return copy;
-        }
-        return [...prev, patient];
-      });
+      reportFirestoreError(e, OperationType.WRITE, `patients/${clean.id}`);
     }
   };
 
   const handleDeletePatient = async (id: string) => {
-    setPatients(prev => prev.filter(p => p.id !== id));
     try {
       await deleteDoc(doc(db, 'patients', id));
+      setDbError(null);
     } catch (e) {
-      console.error('Error deleting patient:', e);
+      reportFirestoreError(e, OperationType.DELETE, `patients/${id}`);
     }
   };
 
   const handleSaveTrip = async (trip: Trip) => {
+    const clean = sanitizeForFirestore(trip);
     try {
-      await setDoc(doc(db, 'trips', trip.id), trip);
+      await setDoc(doc(db, 'trips', clean.id), clean);
+      setDbError(null);
     } catch (e) {
-      console.error('Error saving trip:', e);
-      setTrips(prev => {
-        const idx = prev.findIndex(t => t.id === trip.id);
-        if (idx >= 0) {
-          const copy = [...prev];
-          copy[idx] = trip;
-          return copy;
-        }
-        return [...prev, trip];
-      });
+      reportFirestoreError(e, OperationType.WRITE, `trips/${clean.id}`);
     }
   };
 
   const handleDeleteTrip = async (id: string) => {
     try {
       await deleteDoc(doc(db, 'trips', id));
+      setDbError(null);
     } catch (e) {
-      console.error('Error deleting trip:', e);
-      setTrips(prev => prev.filter(t => t.id !== id));
+      reportFirestoreError(e, OperationType.DELETE, `trips/${id}`);
     }
   };
 
   const handleSaveDriver = async (driver: Driver) => {
+    const clean = sanitizeForFirestore(driver);
     try {
-      await setDoc(doc(db, 'drivers', driver.id), driver);
+      await setDoc(doc(db, 'drivers', clean.id), clean);
+      setDbError(null);
     } catch (e) {
-      console.error('Error saving driver:', e);
-      setDrivers(prev => {
-        const idx = prev.findIndex(d => d.id === driver.id);
-        if (idx >= 0) {
-          const copy = [...prev];
-          copy[idx] = driver;
-          return copy;
-        }
-        return [...prev, driver];
-      });
+      reportFirestoreError(e, OperationType.WRITE, `drivers/${clean.id}`);
     }
   };
 
   const handleDeleteDriver = async (id: string) => {
-    setDrivers(prev => prev.filter(d => d.id !== id));
     try {
       await deleteDoc(doc(db, 'drivers', id));
+      setDbError(null);
     } catch (e) {
-      console.error('Error deleting driver:', e);
+      reportFirestoreError(e, OperationType.DELETE, `drivers/${id}`);
     }
   };
 
   const handleUpdateTripStatus = async (tripId: string, status: TripStatus) => {
     try {
       await setDoc(doc(db, 'trips', tripId), { status }, { merge: true });
+      setDbError(null);
     } catch (e) {
-      console.error('Error updating trip status:', e);
-      setTrips(prev => prev.map(t => t.id === tripId ? { ...t, status } : t));
+      reportFirestoreError(e, OperationType.UPDATE, `trips/${tripId}`);
     }
   };
 
   const handleSaveRoute = async (tripId: string, waypoints: Array<{ lat: number; lng: number; label: string; locationType?: string }>, destLat?: number, destLng?: number) => {
     try {
-      const updateData: any = { routeWaypoints: waypoints };
+      const updateData: any = sanitizeForFirestore({ routeWaypoints: waypoints });
       if (destLat !== undefined) updateData.destinationLat = destLat;
       if (destLng !== undefined) updateData.destinationLng = destLng;
       await setDoc(doc(db, 'trips', tripId), updateData, { merge: true });
+      setDbError(null);
     } catch (e) {
-      console.error('Error saving route waypoints:', e);
-      setTrips(prev => prev.map(t => t.id === tripId ? { ...t, routeWaypoints: waypoints, destinationLat: destLat ?? t.destinationLat, destinationLng: destLng ?? t.destinationLng } : t));
+      reportFirestoreError(e, OperationType.UPDATE, `trips/${tripId}`);
     }
   };
 
   const handleAcknowledgeAlert = async (alertId: string) => {
     try {
       await setDoc(doc(db, 'return_alerts', alertId), { status: 'acknowledged' }, { merge: true });
+      setDbError(null);
     } catch (e) {
-      console.error('Error acknowledging alert:', e);
-      setReturnAlerts(prev => prev.map(a => a.id === alertId ? { ...a, status: 'acknowledged' } : a));
+      reportFirestoreError(e, OperationType.UPDATE, `return_alerts/${alertId}`);
     }
   };
 
   const handleSubmitReturnAlert = async (alertData: Omit<ReturnAlert, 'id'>) => {
     const alertId = `alert-${Date.now()}`;
-    const newAlert: ReturnAlert = { ...alertData, id: alertId };
+    const newAlert: ReturnAlert = sanitizeForFirestore({ ...alertData, id: alertId });
     try {
       await setDoc(doc(db, 'return_alerts', alertId), newAlert);
+      setDbError(null);
       if (soundEnabled) {
         playAlertChime();
       }
     } catch (e) {
-      console.error('Error submitting return alert:', e);
-      setReturnAlerts(prev => [...prev, newAlert]);
+      reportFirestoreError(e, OperationType.WRITE, `return_alerts/${alertId}`);
     }
   };
 
   const handleUpdateSecretaryPassword = async (secId: string, newPass: string) => {
     try {
       await setDoc(doc(db, 'secretaries', secId), { password: newPass, mustChangePassword: false }, { merge: true });
-      setSecretaries(prev => prev.map(s => s.id === secId ? { ...s, password: newPass, mustChangePassword: false } : s));
+      setDbError(null);
     } catch (e) {
-      console.error('Error updating secretary password:', e);
-      setSecretaries(prev => prev.map(s => s.id === secId ? { ...s, password: newPass, mustChangePassword: false } : s));
+      reportFirestoreError(e, OperationType.UPDATE, `secretaries/${secId}`);
     }
   };
 
   const handleAddSecretary = async (sec: SecretariatUser) => {
+    const clean = sanitizeForFirestore(sec);
     try {
-      await setDoc(doc(db, 'secretaries', sec.id), sec);
+      await setDoc(doc(db, 'secretaries', clean.id), clean);
+      setDbError(null);
     } catch (e) {
-      console.error('Error adding secretary:', e);
-      setSecretaries(prev => [...prev, sec]);
+      reportFirestoreError(e, OperationType.WRITE, `secretaries/${clean.id}`);
     }
   };
 
   const handleDeleteSecretary = async (secId: string) => {
-    setSecretaries(prev => prev.filter(s => s.id !== secId));
     try {
       await deleteDoc(doc(db, 'secretaries', secId));
+      setDbError(null);
     } catch (e) {
-      console.error('Error deleting secretary:', e);
+      reportFirestoreError(e, OperationType.DELETE, `secretaries/${secId}`);
     }
   };
 
@@ -326,28 +312,21 @@ export default function App() {
   };
 
   const handleSaveLocation = async (loc: LocationItem) => {
-    setLocations(prev => {
-      const idx = prev.findIndex(l => l.id === loc.id);
-      if (idx >= 0) {
-        const copy = [...prev];
-        copy[idx] = loc;
-        return copy;
-      }
-      return [...prev, loc];
-    });
+    const cleanLoc = sanitizeForFirestore(loc);
     try {
-      await setDoc(doc(db, 'locations', loc.id), loc);
+      await setDoc(doc(db, 'locations', cleanLoc.id), cleanLoc);
+      setDbError(null);
     } catch (e) {
-      console.error('Error saving location:', e);
+      reportFirestoreError(e, OperationType.WRITE, `locations/${cleanLoc.id}`);
     }
   };
 
   const handleDeleteLocation = async (id: string) => {
-    setLocations(prev => prev.filter(l => l.id !== id));
     try {
       await deleteDoc(doc(db, 'locations', id));
+      setDbError(null);
     } catch (e) {
-      console.error('Error deleting location:', e);
+      reportFirestoreError(e, OperationType.DELETE, `locations/${id}`);
     }
   };
 

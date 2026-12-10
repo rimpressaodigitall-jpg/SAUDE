@@ -22,6 +22,9 @@ service cloud.firestore {
     match /locations/{document=**} {
       allow read, write: if true;
     }
+    match /settings/{document=**} {
+      allow read, write: if true;
+    }
     match /test/{document=**} {
       allow read, write: if true;
     }
