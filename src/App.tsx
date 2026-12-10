@@ -50,23 +50,43 @@ export default function App() {
       setIsFirebaseConnected(connected);
     });
 
-    const seedSecretaries = async () => {
+    const seedAllCollections = async () => {
       try {
+        const patSnap = await getDocs(collection(db, 'patients'));
+        if (patSnap.empty) {
+          for (const p of INITIAL_PATIENTS) {
+            await setDoc(doc(db, 'patients', p.id), p);
+          }
+        }
+
+        const drvSnap = await getDocs(collection(db, 'drivers'));
+        if (drvSnap.empty) {
+          for (const d of INITIAL_DRIVERS) {
+            await setDoc(doc(db, 'drivers', d.id), d);
+          }
+        }
+
+        const tripSnap = await getDocs(collection(db, 'trips'));
+        if (tripSnap.empty) {
+          for (const t of INITIAL_TRIPS) {
+            await setDoc(doc(db, 'trips', t.id), t);
+          }
+        }
+
+        const alertSnap = await getDocs(collection(db, 'return_alerts'));
+        if (alertSnap.empty) {
+          for (const a of INITIAL_RETURN_ALERTS) {
+            await setDoc(doc(db, 'return_alerts', a.id), a);
+          }
+        }
+
         const secSnap = await getDocs(collection(db, 'secretaries'));
         if (secSnap.empty) {
           for (const s of INITIAL_SECRETARIES) {
             await setDoc(doc(db, 'secretaries', s.id), s);
           }
         }
-      } catch (err) {
-        console.warn('Secretaries seeding warning:', err);
-      }
-    };
 
-    seedSecretaries();
-
-    const seedLocations = async () => {
-      try {
         const locSnap = await getDocs(collection(db, 'locations'));
         if (locSnap.empty) {
           for (const l of INITIAL_LOCATIONS) {
@@ -74,11 +94,11 @@ export default function App() {
           }
         }
       } catch (err) {
-        console.warn('Locations seeding warning:', err);
+        console.warn('Firestore seeding warning:', err);
       }
     };
 
-    seedLocations();
+    seedAllCollections();
 
     // Real-time listeners
     const unsubPatients = onSnapshot(collection(db, 'patients'), snap => {
@@ -229,7 +249,7 @@ export default function App() {
 
   const handleUpdateTripStatus = async (tripId: string, status: TripStatus) => {
     try {
-      await updateDoc(doc(db, 'trips', tripId), { status });
+      await setDoc(doc(db, 'trips', tripId), { status }, { merge: true });
     } catch (e) {
       console.error('Error updating trip status:', e);
       setTrips(prev => prev.map(t => t.id === tripId ? { ...t, status } : t));
@@ -238,10 +258,10 @@ export default function App() {
 
   const handleSaveRoute = async (tripId: string, waypoints: Array<{ lat: number; lng: number; label: string; locationType?: string }>, destLat?: number, destLng?: number) => {
     try {
-      const updateData: Partial<Trip> = { routeWaypoints: waypoints };
+      const updateData: any = { routeWaypoints: waypoints };
       if (destLat !== undefined) updateData.destinationLat = destLat;
       if (destLng !== undefined) updateData.destinationLng = destLng;
-      await updateDoc(doc(db, 'trips', tripId), updateData);
+      await setDoc(doc(db, 'trips', tripId), updateData, { merge: true });
     } catch (e) {
       console.error('Error saving route waypoints:', e);
       setTrips(prev => prev.map(t => t.id === tripId ? { ...t, routeWaypoints: waypoints, destinationLat: destLat ?? t.destinationLat, destinationLng: destLng ?? t.destinationLng } : t));
@@ -250,7 +270,7 @@ export default function App() {
 
   const handleAcknowledgeAlert = async (alertId: string) => {
     try {
-      await updateDoc(doc(db, 'return_alerts', alertId), { status: 'acknowledged' });
+      await setDoc(doc(db, 'return_alerts', alertId), { status: 'acknowledged' }, { merge: true });
     } catch (e) {
       console.error('Error acknowledging alert:', e);
       setReturnAlerts(prev => prev.map(a => a.id === alertId ? { ...a, status: 'acknowledged' } : a));
@@ -273,7 +293,7 @@ export default function App() {
 
   const handleUpdateSecretaryPassword = async (secId: string, newPass: string) => {
     try {
-      await updateDoc(doc(db, 'secretaries', secId), { password: newPass, mustChangePassword: false });
+      await setDoc(doc(db, 'secretaries', secId), { password: newPass, mustChangePassword: false }, { merge: true });
       setSecretaries(prev => prev.map(s => s.id === secId ? { ...s, password: newPass, mustChangePassword: false } : s));
     } catch (e) {
       console.error('Error updating secretary password:', e);

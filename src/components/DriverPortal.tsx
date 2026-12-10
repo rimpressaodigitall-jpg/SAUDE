@@ -5,7 +5,7 @@ import { DriverRoutePlannerMap } from './DriverRoutePlannerMap';
 import { PatientLinkShare } from './PatientLinkShare';
 import { LocationModal } from './Modals';
 import { db } from '../firebase';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
 import L from 'leaflet';
 
 interface DriverPortalProps {
@@ -62,7 +62,7 @@ export function DriverPortal({
         const lng = pos.coords.longitude;
         setCurrentGpsPos({ lat, lng });
         try {
-          await updateDoc(doc(db, 'drivers', activeDriver.id), { currentLat: lat, currentLng: lng });
+          await setDoc(doc(db, 'drivers', activeDriver.id), { currentLat: lat, currentLng: lng }, { merge: true });
           alert(`Localização GPS atualizada com sucesso!\nLat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`);
         } catch (e) {
           console.error(e);
@@ -89,7 +89,7 @@ export function DriverPortal({
         const lng = position.coords.longitude;
         setCurrentGpsPos({ lat, lng });
         try {
-          await updateDoc(doc(db, 'drivers', activeDriver.id), { currentLat: lat, currentLng: lng });
+          await setDoc(doc(db, 'drivers', activeDriver.id), { currentLat: lat, currentLng: lng }, { merge: true });
           if (mapInstanceRef.current && autoCenter) {
             mapInstanceRef.current.setView([lat, lng], 14);
           }
@@ -157,15 +157,39 @@ export function DriverPortal({
       gpsMarkerRef.current = marker;
     }
 
+    const getIconForLocation = (type: string, name: string) => {
+      let emoji = '📍';
+      let bgColor = '#059669';
+      const lower = (type + ' ' + name).toLowerCase();
+      if (lower.includes('hospital')) { emoji = '🏥'; bgColor = '#dc2626'; }
+      else if (lower.includes('clinica') || lower.includes('clínica') || lower.includes('médico')) { emoji = '🩺'; bgColor = '#2563eb'; }
+      else if (lower.includes('posto') || lower.includes('ubs')) { emoji = '🏥'; bgColor = '#0284c7'; }
+      else if (lower.includes('apoio') || lower.includes('base')) { emoji = '🛡️'; bgColor = '#d97706'; }
+      else if (lower.includes('casa') || lower.includes('residência') || lower.includes('residencia') || lower.includes('sítio') || lower.includes('sitio')) { emoji = '🏠'; bgColor = '#9333ea'; }
+      else if (lower.includes('lab') || lower.includes('exame')) { emoji = '🔬'; bgColor = '#0d9488'; }
+      else if (lower.includes('partida') || lower.includes('saída')) { emoji = '🏁'; bgColor = '#2563eb'; }
+      else if (lower.includes('destino')) { emoji = '🎯'; bgColor = '#dc2626'; }
+
+      return L.divIcon({
+        className: 'custom-div-icon',
+        html: `
+          <div style="display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); pointer-events: none;">
+            <div style="background: rgba(15, 23, 42, 0.9); color: white; padding: 2px 6px; border-radius: 6px; font-size: 10px; font-weight: bold; white-space: nowrap; margin-bottom: 2px; box-shadow: 0 2px 4px rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.3);">
+              ${name}
+            </div>
+            <div style="background-color: ${bgColor}; color: white; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; border: 2px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.4); pointer-events: auto;">
+              ${emoji}
+            </div>
+          </div>
+        `,
+        iconSize: [32, 50],
+        iconAnchor: [16, 50]
+      });
+    };
+
     locations.forEach(loc => {
       if (loc.lat !== undefined && loc.lng !== undefined) {
-        const color = loc.type === 'Partida' ? '#2563eb' : loc.type === 'Ponto de Apoio' ? '#d97706' : '#059669';
-        const icon = L.divIcon({
-          className: 'custom-div-icon',
-          html: `<div style="background-color: ${color}; color: white; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; border: 2px solid white; font-weight: bold;">📍</div>`,
-          iconSize: [26, 26],
-          iconAnchor: [13, 13]
-        });
+        const icon = getIconForLocation(loc.type, loc.name);
         L.marker([loc.lat, loc.lng], { icon }).addTo(map)
           .bindPopup(`<b>${loc.name}</b><br><b>Tipo:</b> ${loc.type}<br>${loc.address}<br><div style="margin-top:6px; display:flex; gap:4px;"><a href="https://www.google.com/maps/dir/?api=1&destination=${loc.lat},${loc.lng}&travelmode=driving" target="_blank" style="background:#2563eb; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🧭 Google Maps</a><a href="https://www.waze.com/ul?ll=${loc.lat},${loc.lng}&navigate=yes" target="_blank" style="background:#0284c7; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🚗 Waze</a></div>`);
       }
@@ -547,6 +571,7 @@ export function DriverPortal({
                         trip={trip}
                         driver={activeDriver}
                         patients={patients}
+                        locations={locations}
                         onSaveRoute={onSaveRoute}
                         onClose={() => setPlanningTripId(null)}
                       />

@@ -47,7 +47,7 @@ export function SecretariatPortal({
   onSaveLocation,
   onDeleteLocation
 }: SecretariatPortalProps) {
-  const [activeTab, setActiveTab] = useState<'trips' | 'map' | 'patients' | 'drivers' | 'locations' | 'summary'>('trips');
+  const [activeTab, setActiveTab] = useState<'trips' | 'map' | 'patients' | 'drivers' | 'locations' | 'summary' | 'reports'>('trips');
   
   // Modals state
   const [isPatientModalOpen, setIsPatientModalOpen] = useState(false);
@@ -295,7 +295,134 @@ export function SecretariatPortal({
           <Printer className="w-4 h-4 text-slate-500" />
           <span>Resumo Diário</span>
         </button>
+
+        <button
+          onClick={() => setActiveTab('reports')}
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
+            activeTab === 'reports' ? 'bg-blue-900 text-white shadow' : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+          }`}
+        >
+          <Printer className="w-4 h-4 text-amber-500" />
+          <span>📊 Relatórios & Exportação (PDF/Excel)</span>
+        </button>
       </div>
+
+      {/* TAB: REPORTS & EXPORT */}
+      {activeTab === 'reports' && (
+        <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200 space-y-4 text-xs">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b pb-4">
+            <div>
+              <h3 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
+                <span>📊</span> Painel de Relatórios e Exportação TFD
+              </h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">Secretaria Municipal de Saúde • Inhapi - AL</p>
+            </div>
+            
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <button
+                onClick={() => {
+                  let csv = 'Data,Horario,Destino,Motivo,Motorista,Status,Pacientes\n';
+                  filteredTrips.forEach(t => {
+                    const drv = drivers.find(d => d.id === t.driverId)?.name || 'N/A';
+                    const pats = patients.filter(p => t.patientIds.includes(p.id)).map(p => p.fullName).join('; ');
+                    csv += `"${t.date}","${t.time}","${t.destination}","${t.specialtyOrReason}","${drv}","${t.status}","${pats}"\n`;
+                  });
+                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `relatorio-viagens-tfd-${new Date().toISOString().split('T')[0]}.csv`;
+                  a.click();
+                }}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow"
+              >
+                <span>📥 Exportar Excel (CSV)</span>
+              </button>
+              <button
+                onClick={() => window.print()}
+                className="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow"
+              >
+                <span>🖨️ Imprimir / Salvar PDF</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Quick Metrics in Reports */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="bg-slate-50 p-3.5 rounded-xl border">
+              <p className="text-[10px] font-bold text-slate-500 uppercase">Total Viagens Filtradas</p>
+              <p className="text-xl font-bold text-slate-900">{filteredTrips.length}</p>
+            </div>
+            <div className="bg-blue-50 p-3.5 rounded-xl border border-blue-200">
+              <p className="text-[10px] font-bold text-blue-900 uppercase">Total Pacientes Transportados</p>
+              <p className="text-xl font-bold text-blue-800">
+                {filteredTrips.reduce((acc, t) => acc + t.patientIds.length, 0)}
+              </p>
+            </div>
+            <div className="bg-emerald-50 p-3.5 rounded-xl border border-emerald-200">
+              <p className="text-[10px] font-bold text-emerald-900 uppercase">Viagens Concluídas</p>
+              <p className="text-xl font-bold text-emerald-800">
+                {filteredTrips.filter(t => t.status === 'completed').length}
+              </p>
+            </div>
+            <div className="bg-amber-50 p-3.5 rounded-xl border border-amber-200">
+              <p className="text-[10px] font-bold text-amber-900 uppercase">Em Andamento</p>
+              <p className="text-xl font-bold text-amber-800">
+                {filteredTrips.filter(t => t.status !== 'completed' && t.status !== 'scheduled').length}
+              </p>
+            </div>
+          </div>
+
+          {/* Table of Trips */}
+          <div className="overflow-x-auto border rounded-xl">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-100 text-slate-700 text-[11px] uppercase font-bold border-b">
+                  <th className="p-3">Data / Hora</th>
+                  <th className="p-3">Destino / Motivo</th>
+                  <th className="p-3">Motorista</th>
+                  <th className="p-3">Status</th>
+                  <th className="p-3">Pacientes</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 text-xs">
+                {filteredTrips.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="p-6 text-center text-slate-500">
+                      Nenhuma viagem encontrada para exportação com os filtros atuais.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredTrips.map(trip => {
+                    const drv = drivers.find(d => d.id === trip.driverId);
+                    const tPats = patients.filter(p => trip.patientIds.includes(p.id));
+                    return (
+                      <tr key={trip.id} className="hover:bg-slate-50">
+                        <td className="p-3 font-semibold whitespace-nowrap">
+                          {trip.date.split('-').reverse().join('/')} às {trip.time}
+                        </td>
+                        <td className="p-3">
+                          <div className="font-bold text-slate-900">{trip.destination}</div>
+                          <div className="text-[11px] text-slate-500">{trip.specialtyOrReason}</div>
+                        </td>
+                        <td className="p-3 whitespace-nowrap">
+                          {drv ? drv.name : 'N/A'}
+                        </td>
+                        <td className="p-3 whitespace-nowrap">
+                          {getStatusBadge(trip.status)}
+                        </td>
+                        <td className="p-3">
+                          {tPats.map(p => p.fullName).join(', ') || 'Nenhum paciente'}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* TAB: MAP (Secretariat Live Map) */}
       {activeTab === 'map' && (
