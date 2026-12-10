@@ -351,23 +351,19 @@ export function DriverRoutePlannerMap({ trip, driver, patients, locations, onSav
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900 relative font-['Inter',sans-serif] flex flex-col pt-16 sm:pt-20">
-      <div className="w-full flex-1 relative">
-        <div ref={mapRef} className="w-full h-full absolute inset-0" />
-      </div>
-
-      {/* Floating Header Toolbar */}
-      <div className="absolute top-2 left-2 right-2 sm:top-3 sm:left-3 sm:right-3 z-50 bg-slate-900/95 backdrop-blur-md text-white px-3 py-2 flex flex-wrap items-center justify-between border border-slate-700/80 rounded-2xl shadow-2xl gap-2">
-        <div className="flex items-center gap-2">
+    <div className="fixed inset-0 z-50 bg-slate-900 font-['Inter',sans-serif] flex flex-col">
+      {/* Solid Top Header (Zero Map Overlap) */}
+      <div className="shrink-0 bg-slate-900 border-b border-slate-800 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-md z-30">
+        <div className="flex items-center gap-3">
           <button
             onClick={onClose}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow"
+            className="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow"
           >
             <span>⬅️ Voltar</span>
           </button>
           <div>
-            <h3 className="font-bold text-xs sm:text-sm text-amber-400">🧭 GPS & Rota • {trip.destination}</h3>
-            <p className="text-[10px] text-slate-400">Toque em qualquer ponto do mapa para gerenciar a rota</p>
+            <h3 className="font-bold text-sm text-amber-400">🧭 GPS & Rota • {trip.destination}</h3>
+            <p className="text-[11px] text-slate-400">Motorista: {driver.name} ({driver.vehicle})</p>
           </div>
           {routeStats && (
             <div className="bg-blue-950 px-3 py-1.5 rounded-xl border border-blue-700/60 text-xs font-bold text-emerald-300 hidden sm:flex items-center gap-2">
@@ -378,34 +374,34 @@ export function DriverRoutePlannerMap({ trip, driver, patients, locations, onSav
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setIsLocationsDrawerOpen(true)}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow"
           >
-            <MapPin className="w-3.5 h-3.5" />
+            <MapPin className="w-4 h-4" />
             <span>Locais Salvos ({locations.length})</span>
           </button>
 
           <button
             onClick={handleOpenGoogleMaps}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shadow"
+            className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1 shadow"
           >
-            <ExternalLink className="w-3.5 h-3.5" />
+            <ExternalLink className="w-4 h-4" />
             <span>Google Maps</span>
           </button>
 
           <button
             onClick={handleOpenWaze}
-            className="bg-sky-500 hover:bg-sky-600 text-white px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shadow"
+            className="bg-sky-500 hover:bg-sky-600 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1 shadow"
           >
-            <ExternalLink className="w-3.5 h-3.5" />
+            <ExternalLink className="w-4 h-4" />
             <span>Waze</span>
           </button>
 
           <button
             onClick={() => setAutoCenter(!autoCenter)}
-            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 shadow transition-all ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow transition-all ${
               autoCenter ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-slate-300'
             }`}
           >
@@ -414,7 +410,7 @@ export function DriverRoutePlannerMap({ trip, driver, patients, locations, onSav
 
           <button
             onClick={handleFinalizeAndOptimizeRoute}
-            className="bg-amber-500 hover:bg-amber-600 text-slate-900 px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow animate-pulse"
+            className="bg-amber-500 hover:bg-amber-600 text-slate-900 px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow animate-pulse"
           >
             <CheckCircle className="w-4 h-4" />
             <span>Finalizar Rota ⭐</span>
@@ -423,14 +419,19 @@ export function DriverRoutePlannerMap({ trip, driver, patients, locations, onSav
       </div>
 
       {savedSuccess && (
-        <div className="absolute top-20 left-3 right-3 z-50 bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs font-bold text-center shadow-lg">
+        <div className="bg-emerald-600 text-white px-4 py-2 text-xs font-bold text-center shrink-0">
           ✅ Rota otimizada e salva com sucesso no sistema e Firestore!
         </div>
       )}
 
-      {/* Bottom Waypoints List & Options Bar */}
-      <div className={`backdrop-blur border-t p-3 shrink-0 shadow-2xl z-50 space-y-2 transition-all duration-300 ${
-        highlightList ? 'bg-slate-900 border-amber-500 ring-4 ring-amber-500/60 scale-[1.01]' : 'bg-slate-900/95 border-slate-800'
+      {/* Map Container (100% Unobstructed Middle Flex Area) */}
+      <div className="flex-1 relative w-full h-full">
+        <div ref={mapRef} className="w-full h-full absolute inset-0" />
+      </div>
+
+      {/* Solid Bottom Waypoints & Options Bar (Zero Map Overlap) */}
+      <div className={`shrink-0 border-t p-3 shadow-2xl z-30 space-y-2 transition-all duration-300 ${
+        highlightList ? 'bg-slate-900 border-amber-500 ring-4 ring-amber-500/60' : 'bg-slate-900 border-slate-800'
       }`}>
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-3 w-full sm:w-auto overflow-x-auto pb-1">

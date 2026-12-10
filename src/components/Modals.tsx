@@ -831,10 +831,11 @@ interface LocationModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (loc: LocationItem) => void;
+  locations?: LocationItem[];
   locationToEdit?: LocationItem | null;
 }
 
-export function LocationModal({ isOpen, onClose, onSave, locationToEdit }: LocationModalProps) {
+export function LocationModal({ isOpen, onClose, onSave, locations, locationToEdit }: LocationModalProps) {
   const [formData, setFormData] = useState<LocationItem>(
     locationToEdit || {
       id: `loc-${Date.now()}`,
@@ -845,6 +846,9 @@ export function LocationModal({ isOpen, onClose, onSave, locationToEdit }: Locat
       lng: -37.7680
     }
   );
+
+  const defaultTypes = ['Partida', 'Ponto de Apoio', 'Destino', 'Clínica', 'Posto de Saúde', 'Residência / Sítio', 'Laboratório'];
+  const allTypes = Array.from(new Set([...defaultTypes, ...(locations || []).map(l => l.type), formData.type]));
 
   React.useEffect(() => {
     if (locationToEdit) {
@@ -916,7 +920,7 @@ export function LocationModal({ isOpen, onClose, onSave, locationToEdit }: Locat
               onChange={e => {
                 const val = e.target.value;
                 if (val === '__add_new_type__') {
-                  const custom = prompt('Digite o nome do novo tipo de localidade (ex: Clínica, Posto de Saúde, Sítio, Residência):');
+                  const custom = prompt('Digite o nome do novo tipo de localidade (ex: Clínica Especializada, Posto Rural, etc.):');
                   if (custom && custom.trim()) {
                     setFormData({ ...formData, type: custom.trim() as any });
                   }
@@ -926,13 +930,9 @@ export function LocationModal({ isOpen, onClose, onSave, locationToEdit }: Locat
               }}
               className="w-full px-3 py-2 border rounded-xl text-sm font-semibold bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none"
             >
-              <option value="Partida">1 - Local de Partida</option>
-              <option value="Ponto de Apoio">2 - Ponto de Parada Intermediária / Ponto de Apoio</option>
-              <option value="Destino">3 - Destinos</option>
-              <option value="Clínica">Clínica</option>
-              <option value="Posto de Saúde">Posto de Saúde</option>
-              <option value="Residência / Sítio">Residência / Sítio</option>
-              <option value="Laboratório">Laboratório</option>
+              {allTypes.map(t => (
+                <option key={t} value={t}>{t}</option>
+              ))}
               <option value="__add_new_type__">➕ Adicionar Novo Tipo de Localidade...</option>
             </select>
           </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Truck, Users, MapPin, Calendar, Clock, Bell, CheckCircle2, Phone, Navigation, Globe, Plus, Edit3, Trash2 } from 'lucide-react';
 import { Driver, Trip, Patient, ReturnAlert, TripStatus, LocationItem } from '../types';
 import { DriverRoutePlannerMap } from './DriverRoutePlannerMap';
+import { SecretariatLiveMap } from './SecretariatLiveMap';
 import { PatientLinkShare } from './PatientLinkShare';
 import { LocationModal } from './Modals';
 import { db } from '../firebase';
@@ -121,210 +122,30 @@ export function DriverPortal({
     }
   }, [activeTab]);
 
-  // Standalone map effect (runs once on open or locations change)
-  useEffect(() => {
-    if (activeTab !== 'map' || !mapRef.current) return;
-
-    if (!mapInstanceRef.current) {
-      const center = currentGpsPos ? [currentGpsPos.lat, currentGpsPos.lng] : [-9.3245, -37.7680];
-      const map = L.map(mapRef.current, { zoomControl: false }).setView(center as [number, number], 13);
-      L.control.zoom({ position: 'bottomright' }).addTo(map);
-
-      const layer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors'
-      }).addTo(map);
-
-      tileLayerRef.current = layer;
-      mapInstanceRef.current = map;
-    }
-
-    const map = mapInstanceRef.current;
-    map.eachLayer(layer => {
-      if (layer instanceof L.Marker || layer instanceof L.CircleMarker) {
-        map.removeLayer(layer);
-      }
-    });
-
-    if (currentGpsPos) {
-      const gpsIcon = L.divIcon({
-        className: 'custom-div-icon',
-        html: `<div style="background-color: #059669; color: white; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">🚐</div>`,
-        iconSize: [32, 32],
-        iconAnchor: [16, 16]
-      });
-      const marker = L.marker([currentGpsPos.lat, currentGpsPos.lng], { icon: gpsIcon }).addTo(map)
-        .bindPopup(`<b>Sua Posição GPS Atual</b><br>${activeDriver?.name}<br><div style="margin-top:6px; display:flex; gap:4px;"><a href="https://www.google.com/maps/dir/?api=1&destination=${currentGpsPos.lat},${currentGpsPos.lng}&travelmode=driving" target="_blank" style="background:#2563eb; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🧭 Google Maps</a><a href="https://www.waze.com/ul?ll=${currentGpsPos.lat},${currentGpsPos.lng}&navigate=yes" target="_blank" style="background:#0284c7; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🚗 Waze</a></div>`);
-      gpsMarkerRef.current = marker;
-    }
-
-    const getIconForLocation = (type: string, name: string) => {
-      let emoji = '📍';
-      let bgColor = '#059669';
-      const lower = (type + ' ' + name).toLowerCase();
-      if (lower.includes('hospital')) { emoji = '🏥'; bgColor = '#dc2626'; }
-      else if (lower.includes('clinica') || lower.includes('clínica') || lower.includes('médico')) { emoji = '🩺'; bgColor = '#2563eb'; }
-      else if (lower.includes('posto') || lower.includes('ubs')) { emoji = '🏥'; bgColor = '#0284c7'; }
-      else if (lower.includes('apoio') || lower.includes('base')) { emoji = '🛡️'; bgColor = '#d97706'; }
-      else if (lower.includes('casa') || lower.includes('residência') || lower.includes('residencia') || lower.includes('sítio') || lower.includes('sitio')) { emoji = '🏠'; bgColor = '#9333ea'; }
-      else if (lower.includes('lab') || lower.includes('exame')) { emoji = '🔬'; bgColor = '#0d9488'; }
-      else if (lower.includes('partida') || lower.includes('saída')) { emoji = '🏁'; bgColor = '#2563eb'; }
-      else if (lower.includes('destino')) { emoji = '🎯'; bgColor = '#dc2626'; }
-
-      return L.divIcon({
-        className: 'custom-div-icon',
-        html: `
-          <div style="display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); pointer-events: none;">
-            <div style="background: rgba(15, 23, 42, 0.9); color: white; padding: 2px 6px; border-radius: 6px; font-size: 10px; font-weight: bold; white-space: nowrap; margin-bottom: 2px; box-shadow: 0 2px 4px rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.3);">
-              ${name}
-            </div>
-            <div style="background-color: ${bgColor}; color: white; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; border: 2px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.4); pointer-events: auto;">
-              ${emoji}
-            </div>
-          </div>
-        `,
-        iconSize: [32, 50],
-        iconAnchor: [16, 50]
-      });
-    };
-
-    locations.forEach(loc => {
-      if (loc.lat !== undefined && loc.lng !== undefined) {
-        const icon = getIconForLocation(loc.type, loc.name);
-        L.marker([loc.lat, loc.lng], { icon }).addTo(map)
-          .bindPopup(`<b>${loc.name}</b><br><b>Tipo:</b> ${loc.type}<br>${loc.address}<br><div style="margin-top:6px; display:flex; gap:4px;"><a href="https://www.google.com/maps/dir/?api=1&destination=${loc.lat},${loc.lng}&travelmode=driving" target="_blank" style="background:#2563eb; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🧭 Google Maps</a><a href="https://www.waze.com/ul?ll=${loc.lat},${loc.lng}&navigate=yes" target="_blank" style="background:#0284c7; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🚗 Waze</a></div>`);
-      }
-    });
-
-    setTimeout(() => { map.invalidateSize(); }, 250);
-
-  }, [activeTab, locations]);
-
-  // Smooth live GPS position updates without map blinking
-  useEffect(() => {
-    if (!mapInstanceRef.current || !currentGpsPos) return;
-    if (gpsMarkerRef.current) {
-      gpsMarkerRef.current.setLatLng([currentGpsPos.lat, currentGpsPos.lng]);
-    }
-    if (autoCenter && mapInstanceRef.current) {
-      mapInstanceRef.current.setView([currentGpsPos.lat, currentGpsPos.lng], mapInstanceRef.current.getZoom());
-    }
-  }, [currentGpsPos, autoCenter]);
-
   const isMapActive = activeTab === 'map';
 
   if (isMapActive) {
     return (
-      <div className="fixed inset-0 z-50 bg-slate-900 font-['Inter',sans-serif]">
-        <div ref={mapRef} className={`w-full h-full absolute inset-0 z-0 ${mapTheme === 'dark' ? 'dark-map' : ''}`} />
-
-        {/* Floating Top Toolbar over Map (narrow & compact for small mobile screens) */}
-        <div className="absolute top-2 left-2 right-2 z-50 bg-slate-900/90 backdrop-blur-md text-white px-2 py-1.5 flex items-center justify-between gap-1 border border-slate-700/60 rounded-xl shadow-2xl overflow-x-auto scrollbar-none">
-          {/* Search location input */}
-          <div className="flex items-center gap-1 bg-slate-800 px-1.5 py-0.5 rounded-lg border border-slate-700 shrink-0">
-            <input
-              type="text"
-              placeholder="Buscar local..."
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              onKeyDown={async (e) => {
-                if (e.key === 'Enter' && searchQuery.trim()) {
-                  try {
-                    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}`);
-                    const data = await res.json();
-                    if (data && data.length > 0) {
-                      const { lat, lon, display_name } = data[0];
-                      const nLat = parseFloat(lat);
-                      const nLng = parseFloat(lon);
-                      if (mapInstanceRef.current) {
-                        mapInstanceRef.current.setView([nLat, nLng], 15);
-                        L.marker([nLat, nLng]).addTo(mapInstanceRef.current)
-                          .bindPopup(`<b>${display_name}</b><br><div style="margin-top:6px; display:flex; gap:4px;"><a href="https://www.google.com/maps/dir/?api=1&destination=${nLat},${nLng}&travelmode=driving" target="_blank" style="background:#2563eb; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🧭 Google Maps</a><a href="https://www.waze.com/ul?ll=${nLat},${nLng}&navigate=yes" target="_blank" style="background:#0284c7; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🚗 Waze</a></div>`).openPopup();
-                      }
-                    } else {
-                      alert('Local não encontrado.');
-                    }
-                  } catch (err) {
-                    console.error(err);
-                  }
-                }
-              }}
-              className="bg-transparent text-white text-[10px] placeholder-slate-400 focus:outline-none w-20 sm:w-28"
-            />
-            <button
-              onClick={async () => {
-                if (!searchQuery.trim()) return;
-                try {
-                  const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}`);
-                  const data = await res.json();
-                  if (data && data.length > 0) {
-                    const { lat, lon, display_name } = data[0];
-                    const nLat = parseFloat(lat);
-                    const nLng = parseFloat(lon);
-                    if (mapInstanceRef.current) {
-                      mapInstanceRef.current.setView([nLat, nLng], 15);
-                      L.marker([nLat, nLng]).addTo(mapInstanceRef.current)
-                        .bindPopup(`<b>${display_name}</b><br><div style="margin-top:6px; display:flex; gap:4px;"><a href="https://www.google.com/maps/dir/?api=1&destination=${nLat},${nLng}&travelmode=driving" target="_blank" style="background:#2563eb; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🧭 Google Maps</a><a href="https://www.waze.com/ul?ll=${nLat},${nLng}&navigate=yes" target="_blank" style="background:#0284c7; color:white; padding:4px 8px; border-radius:6px; font-size:11px; text-decoration:none; font-weight:bold;">🚗 Waze</a></div>`).openPopup();
-                    }
-                  } else {
-                    alert('Local não encontrado.');
-                  }
-                } catch (err) {
-                  console.error(err);
-                }
-              }}
-              className="text-amber-400 text-xs font-bold"
-            >
-              🔍
-            </button>
-          </div>
-          
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              onClick={() => setMapTheme(mapTheme === 'light' ? 'dark' : 'light')}
-              className="bg-slate-700 hover:bg-slate-600 text-white px-1.5 py-1 rounded-lg text-[10px] font-bold shadow transition-all"
-              title="Tema Claro / Escuro"
-            >
-              {mapTheme === 'light' ? '🌙' : '☀️'}
-            </button>
-
-            <button
-              onClick={() => setAutoCenter(!autoCenter)}
-              className={`px-1.5 py-1 rounded-lg text-[10px] font-bold shadow transition-all ${
-                autoCenter ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-slate-300'
-              }`}
-              title="Auto-Center GPS"
-            >
-              🎯{autoCenter ? 'ON' : 'OFF'}
-            </button>
-
-            <button
-              onClick={() => { setLocationToEdit(null); setIsLocationModalOpen(true); }}
-              className="bg-amber-500 hover:bg-amber-600 text-slate-900 px-1.5 py-1 rounded-lg text-[10px] font-bold shadow transition-all"
-              title="Salvar Localidade"
-            >
-              +Salvar
-            </button>
-
-            <button
-              onClick={() => setActiveTab('trips')}
-              className="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded-lg text-[10px] font-bold shadow transition-all"
-              title="Sair"
-            >
-              ✕
-            </button>
-          </div>
+      <div className="max-w-7xl mx-auto px-2 sm:px-4 py-3 sm:py-5 space-y-4 font-['Inter',sans-serif]">
+        <div className="bg-slate-900 text-white p-3.5 rounded-2xl flex items-center justify-between shadow-md">
+          <button
+            onClick={() => setActiveTab('trips')}
+            className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow"
+          >
+            <span>⬅️ Voltar para Fila de Viagens</span>
+          </button>
+          <span className="font-bold text-xs sm:text-sm text-emerald-400">🗺️ Mapa Geral TFD (Modelo Secretaria)</span>
         </div>
-
-        {/* Location Modal */}
-        <LocationModal
-          isOpen={isLocationModalOpen}
-          onClose={() => setIsLocationModalOpen(false)}
-          onSave={onSaveLocation}
-          locationToEdit={locationToEdit}
+        <SecretariatLiveMap
+          trips={trips}
+          drivers={drivers}
+          patients={patients}
+          selectedDate={dateFilter}
         />
       </div>
     );
   }
+
 
   return (
     <div className="max-w-7xl mx-auto px-2 sm:px-4 py-3 sm:py-5 space-y-4 font-['Inter',sans-serif]">
@@ -645,6 +466,7 @@ export function DriverPortal({
         isOpen={isLocationModalOpen}
         onClose={() => setIsLocationModalOpen(false)}
         onSave={onSaveLocation}
+        locations={locations}
         locationToEdit={locationToEdit}
       />
 

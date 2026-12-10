@@ -476,7 +476,7 @@ export default function App() {
   const pendingAlertsCount = returnAlerts.filter(a => a.status === 'pending').length;
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col font-['Inter',sans-serif]">
+    <div className={`min-h-screen flex flex-col font-['Inter',sans-serif] ${!isAuthenticated ? 'bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 text-white' : 'bg-slate-100'}`}>
       
       {/* Header */}
       <Header
@@ -493,7 +493,7 @@ export default function App() {
       />
 
       {/* Main Content Portal / Auth Gate */}
-      <main className="flex-1 pb-12">
+      <main className="flex-1 pb-2">
         {(dbError || !isFirebaseConnected) && (
           <div className="max-w-7xl mx-auto px-4 pt-3">
             <div className="bg-red-50 border border-red-300 text-red-900 px-4 py-3 rounded-2xl text-xs flex items-start justify-between gap-3 shadow-sm">
@@ -611,9 +611,9 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer className="bg-slate-900 text-slate-400 py-6 border-t border-slate-800 text-xs text-center">
+      <footer className={`py-4 text-xs text-center ${!isAuthenticated ? 'bg-transparent text-blue-200/80 border-t border-blue-900/50' : 'bg-slate-900 text-slate-400 py-6 border-t border-slate-800'}`}>
         <div className="max-w-7xl mx-auto px-4 space-y-1">
-          <p className="font-semibold text-slate-300">Secretaria Municipal de Saúde • Prefeitura de Inhapi - AL</p>
+          <p className={`font-semibold ${!isAuthenticated ? 'text-white' : 'text-slate-300'}`}>Secretaria Municipal de Saúde • Prefeitura de Inhapi - AL</p>
           <p>Sistema de Transporte Fora de Domicílio (TFD) • Sincronização em Tempo Real via Firebase</p>
         </div>
       </footer>
