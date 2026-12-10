@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { 
-  collection, doc, setDoc, deleteDoc, onSnapshot, updateDoc, getDocs 
+  collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, getDocs 
 } from 'firebase/firestore';
 import { db, testConnection, sanitizeForFirestore, buildFirestoreErrorInfo, OperationType } from './firebase';
 import { UserRole, Patient, Driver, Trip, ReturnAlert, SecretariatUser, TripStatus, LocationItem } from './types';
@@ -49,106 +49,148 @@ export default function App() {
   const [secretaries, setSecretaries] = useState<SecretariatUser[]>(INITIAL_SECRETARIES);
   const [locations, setLocations] = useState<LocationItem[]>(INITIAL_LOCATIONS);
   const [authenticatedEntityId, setAuthenticatedEntityId] = useState<string | undefined>();
-  const [previousAlertsCount, setPreviousAlertsCount] = useState<number>(0);
+  const [maintenancePass, setMaintenancePass] = useState<string>(() => localStorage.getItem('inhapi_maintenance_pass') || '1234');
+  const [mustChangeMaintenancePass, setMustChangeMaintenancePass] = useState<boolean>(() => localStorage.getItem('inhapi_maintenance_must_change') !== 'false');
 
-  // Test connection on mount and set up real-time Firestore listeners
+  const soundEnabledRef = useRef<boolean>(soundEnabled);
+  const previousAlertsCountRef = useRef<number>(0);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
+
+  // Test connection on mount and set up real-time Firestore listeners (once)
   useEffect(() => {
     testConnection().then(connected => {
       setIsFirebaseConnected(connected);
+      if (!connected) {
+        setDbError('Sem conexão ou permissão no Firestore. Verifique as regras de segurança do Firebase.');
+      }
     });
 
-    const seedAllCollections = async () => {
+    const seedAllCollectionsOnce = async () => {
+      let seededExists = false;
+      try {
+        const seededSnap = await getDoc(doc(db, 'settings', 'seeded'));
+        seededExists = seededSnap.exists();
+      } catch (err) {
+        console.warn('Seed check skipped due to permissions or offline state:', err);
+        return;
+      }
+
+      if (seededExists) return;
+
       try {
         const patSnap = await getDocs(collection(db, 'patients'));
         if (patSnap.empty) {
           for (const p of INITIAL_PATIENTS) {
-            await setDoc(doc(db, 'patients', p.id), p);
+            await setDoc(doc(db, 'patients', p.id), sanitizeForFirestore(p));
           }
         }
 
         const drvSnap = await getDocs(collection(db, 'drivers'));
         if (drvSnap.empty) {
           for (const d of INITIAL_DRIVERS) {
-            await setDoc(doc(db, 'drivers', d.id), d);
+            await setDoc(doc(db, 'drivers', d.id), sanitizeForFirestore(d));
           }
         }
 
         const tripSnap = await getDocs(collection(db, 'trips'));
         if (tripSnap.empty) {
           for (const t of INITIAL_TRIPS) {
-            await setDoc(doc(db, 'trips', t.id), t);
+            await setDoc(doc(db, 'trips', t.id), sanitizeForFirestore(t));
           }
         }
 
         const alertSnap = await getDocs(collection(db, 'return_alerts'));
         if (alertSnap.empty) {
           for (const a of INITIAL_RETURN_ALERTS) {
-            await setDoc(doc(db, 'return_alerts', a.id), a);
+            await setDoc(doc(db, 'return_alerts', a.id), sanitizeForFirestore(a));
           }
         }
 
         const secSnap = await getDocs(collection(db, 'secretaries'));
         if (secSnap.empty) {
           for (const s of INITIAL_SECRETARIES) {
-            await setDoc(doc(db, 'secretaries', s.id), s);
+            await setDoc(doc(db, 'secretaries', s.id), sanitizeForFirestore(s));
           }
         }
 
         const locSnap = await getDocs(collection(db, 'locations'));
         if (locSnap.empty) {
           for (const l of INITIAL_LOCATIONS) {
-            await setDoc(doc(db, 'locations', l.id), l);
+            await setDoc(doc(db, 'locations', l.id), sanitizeForFirestore(l));
           }
         }
+
+        await setDoc(doc(db, 'settings', 'seeded'), { initialized: true, seededAt: new Date().toISOString() });
+        setDbError(null);
       } catch (err) {
-        console.warn('Firestore seeding warning:', err);
+        console.warn('Seeding write warning (check Firebase rules):', err);
       }
     };
 
-    seedAllCollections();
+    seedAllCollectionsOnce();
 
     // Real-time listeners
     const unsubPatients = onSnapshot(collection(db, 'patients'), snap => {
       const list: Patient[] = [];
       snap.forEach(docSnap => list.push(docSnap.data() as Patient));
       setPatients(list);
-    }, err => console.warn('Patients snapshot error:', err));
+      setDbError(null);
+    }, err => reportFirestoreError(err, OperationType.LIST, 'patients'));
 
     const unsubDrivers = onSnapshot(collection(db, 'drivers'), snap => {
       const list: Driver[] = [];
       snap.forEach(docSnap => list.push(docSnap.data() as Driver));
       setDrivers(list);
-    }, err => console.warn('Drivers snapshot error:', err));
+    }, err => reportFirestoreError(err, OperationType.LIST, 'drivers'));
 
     const unsubTrips = onSnapshot(collection(db, 'trips'), snap => {
       const list: Trip[] = [];
       snap.forEach(docSnap => list.push(docSnap.data() as Trip));
       setTrips(list);
-    }, err => console.warn('Trips snapshot error:', err));
+    }, err => reportFirestoreError(err, OperationType.LIST, 'trips'));
 
     const unsubAlerts = onSnapshot(collection(db, 'return_alerts'), snap => {
       const list: ReturnAlert[] = [];
       snap.forEach(docSnap => list.push(docSnap.data() as ReturnAlert));
-      
+
       const pendingList = list.filter(a => a.status === 'pending');
-      if (pendingList.length > previousAlertsCount && soundEnabled) {
+      if (pendingList.length > previousAlertsCountRef.current && soundEnabledRef.current) {
         playAlertChime();
       }
-      setPreviousAlertsCount(pendingList.length);
+      previousAlertsCountRef.current = pendingList.length;
       setReturnAlerts(list);
-    }, err => console.warn('Alerts snapshot error:', err));
+    }, err => reportFirestoreError(err, OperationType.LIST, 'return_alerts'));
 
     const unsubSecs = onSnapshot(collection(db, 'secretaries'), snap => {
       const list: SecretariatUser[] = [];
       snap.forEach(docSnap => list.push(docSnap.data() as SecretariatUser));
       setSecretaries(list);
-    }, err => console.warn('Secretaries snapshot error:', err));
+    }, err => reportFirestoreError(err, OperationType.LIST, 'secretaries'));
 
     const unsubLocs = onSnapshot(collection(db, 'locations'), snap => {
       const list: LocationItem[] = [];
       snap.forEach(docSnap => list.push(docSnap.data() as LocationItem));
       setLocations(list);
-    }, err => console.warn('Locations snapshot error:', err));
+    }, err => {
+      console.warn('Locations snapshot permission warning:', err);
+    });
+
+    const unsubMaintSettings = onSnapshot(doc(db, 'settings', 'maintenance'), docSnap => {
+      if (docSnap.exists()) {
+        const data = docSnap.data() as { maintenancePassword?: string; mustChangePassword?: boolean };
+        if (data.maintenancePassword) {
+          setMaintenancePass(data.maintenancePassword);
+          localStorage.setItem('inhapi_maintenance_pass', data.maintenancePassword);
+        }
+        if (typeof data.mustChangePassword === 'boolean') {
+          setMustChangeMaintenancePass(data.mustChangePassword);
+          localStorage.setItem('inhapi_maintenance_must_change', String(data.mustChangePassword));
+        }
+      }
+    }, () => { /* optional fallback handled below */ });
 
     return () => {
       unsubPatients();
@@ -157,8 +199,9 @@ export default function App() {
       unsubAlerts();
       unsubSecs();
       unsubLocs();
+      unsubMaintSettings();
     };
-  }, [soundEnabled, previousAlertsCount]);
+  }, []);
 
   // Check URL params for direct patient link sharing on load
   useEffect(() => {
@@ -351,6 +394,30 @@ export default function App() {
 
       {/* Main Content Portal / Auth Gate */}
       <main className="flex-1 pb-12">
+        {(dbError || !isFirebaseConnected) && (
+          <div className="max-w-7xl mx-auto px-4 pt-3">
+            <div className="bg-red-50 border border-red-300 text-red-900 px-4 py-3 rounded-2xl text-xs flex items-start justify-between gap-3 shadow-sm">
+              <div className="space-y-1">
+                <p className="font-bold">⚠️ Atenção: Falha ao salvar ou sincronizar com o banco de dados (Firebase Firestore)</p>
+                <p className="text-red-800">{dbError || 'Conexão com o Firestore indisponível.'}</p>
+                {dbError?.toLowerCase().includes('permission') && (
+                  <p className="text-[11px] text-red-700 font-semibold">
+                    As regras de segurança do banco <span className="font-mono">ai-studio-6f3b050f-bfd1-46fa-b554-fafe56e5a48d</span> no projeto <span className="font-mono">crafty-nuance-mmn89</span> estão bloqueando leitura/gravação. Libere as regras no Firebase Console para salvar alterações em tempo real.
+                  </p>
+                )}
+              </div>
+              {dbError && (
+                <button
+                  onClick={() => setDbError(null)}
+                  className="text-red-700 hover:text-red-900 font-bold px-2 py-1 rounded-lg hover:bg-red-100 shrink-0"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {!isAuthenticated ? (
           <AuthGate
             currentRole={currentRole}
@@ -360,6 +427,8 @@ export default function App() {
             setActiveSecretaryId={setActiveSecretaryId}
             drivers={drivers}
             patients={patients}
+            maintenancePassword={maintenancePass}
+            mustChangeMaintenancePassword={mustChangeMaintenancePass}
             onLoginSuccess={(role, entityId) => {
               setCurrentRole(role);
               if (entityId) setAuthenticatedEntityId(entityId);

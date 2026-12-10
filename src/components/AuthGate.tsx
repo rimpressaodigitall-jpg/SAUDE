@@ -11,6 +11,8 @@ interface AuthGateProps {
   setActiveSecretaryId: (id: string) => void;
   drivers: Driver[];
   patients: Patient[];
+  maintenancePassword?: string;
+  mustChangeMaintenancePassword?: boolean;
   onLoginSuccess: (role: UserRole, entityId?: string) => void;
   onUpdateSecretaryPassword: (secId: string, newPass: string) => void;
 }
@@ -23,6 +25,8 @@ export function AuthGate({
   setActiveSecretaryId,
   drivers,
   patients,
+  maintenancePassword,
+  mustChangeMaintenancePassword,
   onLoginSuccess,
   onUpdateSecretaryPassword
 }: AuthGateProps) {
@@ -45,10 +49,10 @@ export function AuthGate({
     setErrorMsg('');
 
     // 1. Check Maintenance Password
-    const storedMasterPass = localStorage.getItem('inhapi_maintenance_pass') || '1234';
-    const mustChangeMaster = localStorage.getItem('inhapi_maintenance_must_change') !== 'false';
+    const storedMasterPass = maintenancePassword || localStorage.getItem('inhapi_maintenance_pass') || '1234';
+    const mustChangeMaster = mustChangeMaintenancePassword ?? (localStorage.getItem('inhapi_maintenance_must_change') !== 'false');
 
-    if (cleanInput === storedMasterPass || cleanInput === '1234') {
+    if (cleanInput === storedMasterPass || (mustChangeMaster && cleanInput === '1234')) {
       if (mustChangeMaster && cleanInput === '1234') {
         setIsMaintenanceChangingPass(true);
         return;

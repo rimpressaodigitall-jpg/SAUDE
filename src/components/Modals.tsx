@@ -436,6 +436,9 @@ export function TripModal({ isOpen, onClose, onSave, drivers, patients, location
                 className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none bg-white font-medium"
               >
                 <option value="">Selecione o local de partida</option>
+                {formData.departureLocation && !locations.some(l => l.type === 'Partida' && l.name === formData.departureLocation) && (
+                  <option value={formData.departureLocation}>{formData.departureLocation}</option>
+                )}
                 {locations.filter(l => l.type === 'Partida').map(l => (
                   <option key={l.id} value={l.name}>{l.name} ({l.address})</option>
                 ))}
@@ -450,6 +453,9 @@ export function TripModal({ isOpen, onClose, onSave, drivers, patients, location
                 className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none bg-white font-medium"
               >
                 <option value="">Nenhum / Direto</option>
+                {formData.stopPoints && !locations.some(l => l.type === 'Ponto de Apoio' && l.name === formData.stopPoints) && (
+                  <option value={formData.stopPoints}>{formData.stopPoints}</option>
+                )}
                 {locations.filter(l => l.type === 'Ponto de Apoio').map(l => (
                   <option key={l.id} value={l.name}>{l.name} ({l.address})</option>
                 ))}
@@ -465,6 +471,9 @@ export function TripModal({ isOpen, onClose, onSave, drivers, patients, location
                 className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none bg-white font-medium"
               >
                 <option value="">Selecione o destino</option>
+                {formData.destination && !locations.some(l => l.type === 'Destino' && l.name === formData.destination) && (
+                  <option value={formData.destination}>{formData.destination}</option>
+                )}
                 {locations.filter(l => l.type === 'Destino').map(l => (
                   <option key={l.id} value={l.name}>{l.name} ({l.address})</option>
                 ))}

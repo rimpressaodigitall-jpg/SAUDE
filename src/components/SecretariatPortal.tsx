@@ -128,10 +128,10 @@ export function SecretariatPortal({
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="font-bold text-sm sm:text-base truncate">{activeSec.name}</h2>
+              <h2 className="font-bold text-sm sm:text-base truncate">{activeSec?.name || 'Secretaria TFD'}</h2>
               <span className="bg-emerald-500 text-slate-900 text-[10px] px-2 py-0.5 rounded-full font-bold">Online</span>
             </div>
-            <p className="text-[11px] text-blue-200 truncate">{activeSec.roleTitle} • SMS Inhapi - AL</p>
+            <p className="text-[11px] text-blue-200 truncate">{activeSec?.roleTitle || 'Gestão TFD'} • SMS Inhapi - AL</p>
           </div>
         </div>
 
