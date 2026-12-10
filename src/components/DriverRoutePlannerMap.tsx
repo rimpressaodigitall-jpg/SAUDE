@@ -351,13 +351,13 @@ export function DriverRoutePlannerMap({ trip, driver, patients, locations, onSav
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900 relative font-['Inter',sans-serif] flex flex-col">
+    <div className="fixed inset-0 z-50 bg-slate-900 relative font-['Inter',sans-serif] flex flex-col pt-16 sm:pt-20">
       <div className="w-full flex-1 relative">
         <div ref={mapRef} className="w-full h-full absolute inset-0" />
       </div>
 
       {/* Floating Header Toolbar */}
-      <div className="absolute top-3 left-3 right-3 z-50 bg-slate-900/90 backdrop-blur-md text-white px-3 py-2.5 flex flex-wrap items-center justify-between border border-slate-700/60 rounded-2xl shadow-2xl gap-2">
+      <div className="absolute top-2 left-2 right-2 sm:top-3 sm:left-3 sm:right-3 z-50 bg-slate-900/95 backdrop-blur-md text-white px-3 py-2 flex flex-wrap items-center justify-between border border-slate-700/80 rounded-2xl shadow-2xl gap-2">
         <div className="flex items-center gap-2">
           <button
             onClick={onClose}

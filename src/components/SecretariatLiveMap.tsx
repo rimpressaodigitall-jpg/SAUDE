@@ -38,6 +38,9 @@ export function SecretariatLiveMap({ trips, drivers, patients, selectedDate }: S
     }
   };
 
+  const [mapStyle, setMapStyle] = useState<'osm' | 'satellite' | 'light' | 'dark'>('osm');
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
+
   useEffect(() => {
     return () => {
       if (mapInstanceRef.current) {
@@ -53,11 +56,38 @@ export function SecretariatLiveMap({ trips, drivers, patients, selectedDate }: S
     if (!mapInstanceRef.current) {
       const map = L.map(mapRef.current, { zoomControl: false }).setView([-9.3245, -37.7680], 9);
       L.control.zoom({ position: 'bottomright' }).addTo(map);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors'
+      const url = mapStyle === 'satellite' 
+        ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+        : mapStyle === 'light'
+        ? 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
+        : mapStyle === 'dark'
+        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+        : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+      const layer = L.tileLayer(url, {
+        attribution: '&copy; OpenStreetMap & Esri Contributors'
       }).addTo(map);
+      tileLayerRef.current = layer;
       mapInstanceRef.current = map;
+    } else {
+      const map = mapInstanceRef.current;
+      if (tileLayerRef.current) {
+        map.removeLayer(tileLayerRef.current);
+      }
+      const url = mapStyle === 'satellite' 
+        ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+        : mapStyle === 'light'
+        ? 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
+        : mapStyle === 'dark'
+        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+        : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+      const layer = L.tileLayer(url, {
+        attribution: '&copy; OpenStreetMap & Esri Contributors'
+      }).addTo(map);
+      tileLayerRef.current = layer;
     }
+
 
     const map = mapInstanceRef.current;
 
@@ -129,7 +159,7 @@ export function SecretariatLiveMap({ trips, drivers, patients, selectedDate }: S
     }, 200);
 
     return () => clearTimeout(timer);
-  }, [todayTrips, drivers, patients, selectedDate, isFullscreen]);
+  }, [todayTrips, drivers, patients, selectedDate, isFullscreen, mapStyle]);
 
   return (
     <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4">
@@ -172,14 +202,22 @@ export function SecretariatLiveMap({ trips, drivers, patients, selectedDate }: S
       </div>
 
       {/* Map Container (Inline or True Fullscreen with Top-Corner Floating Bar) */}
-      <div className={isFullscreen ? 'fixed inset-0 z-[60] w-screen h-screen bg-slate-900' : 'w-full h-80 md:h-[480px] rounded-xl overflow-hidden border border-slate-200 relative'}>
+      <div className={isFullscreen ? 'fixed inset-0 z-[60] w-screen h-screen bg-slate-900' : 'w-full h-64 md:h-[360px] rounded-xl overflow-hidden border border-slate-200 relative'}>
         <div ref={mapRef} className="w-full h-full" />
 
         {/* Floating Top-Corner Toolbar */}
         <div className="absolute top-2.5 right-2.5 z-[70] bg-slate-900/90 backdrop-blur-md text-white p-2 rounded-2xl border border-slate-700/70 shadow-2xl flex items-center gap-2">
-          <span className="text-xs font-bold text-emerald-400 px-2 hidden sm:inline">
-            🗺️ Frota em Tempo Real ({drivers.filter(d => d.active).length})
-          </span>
+          <select
+            value={mapStyle}
+            onChange={(e) => setMapStyle(e.target.value as any)}
+            className="bg-slate-800 text-white text-xs font-bold rounded-xl px-2.5 py-1.5 border border-slate-700 focus:outline-none"
+          >
+            <option value="osm">🗺️ OpenStreetMap</option>
+            <option value="satellite">🛰️ Satélite (Esri)</option>
+            <option value="light">🏙️ CartoDB Claro</option>
+            <option value="dark">🌙 CartoDB Escuro</option>
+          </select>
+
           {isFullscreen ? (
             <button
               onClick={() => setIsFullscreen(false)}
