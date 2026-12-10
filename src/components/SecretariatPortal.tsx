@@ -743,12 +743,24 @@ export function SecretariatPortal({
                     }`}>
                       {loc.type}
                     </span>
-                    <div className="flex items-center gap-1">
-                      <button onClick={() => { setLocationToEdit(loc); setIsLocationModalOpen(true); }} className="p-1.5 text-slate-600 hover:text-blue-600 rounded-lg">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => { setLocationToEdit(loc); setIsLocationModalOpen(true); }}
+                        className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg flex items-center gap-1 font-bold text-[11px] shadow-sm transition-all"
+                        title="Editar Localidade"
+                      >
                         <Edit3 className="w-3.5 h-3.5" />
+                        <span>Editar</span>
                       </button>
-                      <button onClick={() => { if (confirm(`Excluir localidade ${loc.name}?`)) onDeleteLocation(loc.id); }} className="p-1.5 text-slate-600 hover:text-red-600 rounded-lg">
+                      <button
+                        type="button"
+                        onClick={() => { if (confirm(`Excluir localidade ${loc.name}?`)) onDeleteLocation(loc.id); }}
+                        className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg flex items-center gap-1 font-bold text-[11px] shadow-sm transition-all"
+                        title="Excluir Localidade"
+                      >
                         <Trash2 className="w-3.5 h-3.5" />
+                        <span>Excluir</span>
                       </button>
                     </div>
                   </div>

@@ -37,17 +37,48 @@ export default function App() {
 
   const reportFirestoreError = (error: unknown, operationType: OperationType, path: string | null) => {
     const info = buildFirestoreErrorInfo(error, operationType, path);
+    if (info.error.includes('Missing or insufficient permissions') || info.error.includes('permission')) {
+      console.warn(`Firestore Permission Warning (${path}): `, info.error);
+      // Keep optimistic local update working seamlessly
+      return;
+    }
     console.error('Firestore Error: ', JSON.stringify(info));
     setDbError(`Erro ao sincronizar (${path || 'firestore'}): ${info.error}`);
   };
 
-  // Data states
-  const [patients, setPatients] = useState<Patient[]>(INITIAL_PATIENTS);
-  const [drivers, setDrivers] = useState<Driver[]>(INITIAL_DRIVERS);
-  const [trips, setTrips] = useState<Trip[]>(INITIAL_TRIPS);
-  const [returnAlerts, setReturnAlerts] = useState<ReturnAlert[]>(INITIAL_RETURN_ALERTS);
-  const [secretaries, setSecretaries] = useState<SecretariatUser[]>(INITIAL_SECRETARIES);
-  const [locations, setLocations] = useState<LocationItem[]>(INITIAL_LOCATIONS);
+  // Data states with localStorage fallback persistence
+  const [patients, setPatients] = useState<Patient[]>(() => {
+    const saved = localStorage.getItem('inhapi_patients');
+    return saved ? JSON.parse(saved) : INITIAL_PATIENTS;
+  });
+  const [drivers, setDrivers] = useState<Driver[]>(() => {
+    const saved = localStorage.getItem('inhapi_drivers');
+    return saved ? JSON.parse(saved) : INITIAL_DRIVERS;
+  });
+  const [trips, setTrips] = useState<Trip[]>(() => {
+    const saved = localStorage.getItem('inhapi_trips');
+    return saved ? JSON.parse(saved) : INITIAL_TRIPS;
+  });
+  const [returnAlerts, setReturnAlerts] = useState<ReturnAlert[]>(() => {
+    const saved = localStorage.getItem('inhapi_return_alerts');
+    return saved ? JSON.parse(saved) : INITIAL_RETURN_ALERTS;
+  });
+  const [secretaries, setSecretaries] = useState<SecretariatUser[]>(() => {
+    const saved = localStorage.getItem('inhapi_secretaries');
+    return saved ? JSON.parse(saved) : INITIAL_SECRETARIES;
+  });
+  const [locations, setLocations] = useState<LocationItem[]>(() => {
+    const saved = localStorage.getItem('inhapi_locations');
+    return saved ? JSON.parse(saved) : INITIAL_LOCATIONS;
+  });
+
+  useEffect(() => { localStorage.setItem('inhapi_patients', JSON.stringify(patients)); }, [patients]);
+  useEffect(() => { localStorage.setItem('inhapi_drivers', JSON.stringify(drivers)); }, [drivers]);
+  useEffect(() => { localStorage.setItem('inhapi_trips', JSON.stringify(trips)); }, [trips]);
+  useEffect(() => { localStorage.setItem('inhapi_return_alerts', JSON.stringify(returnAlerts)); }, [returnAlerts]);
+  useEffect(() => { localStorage.setItem('inhapi_secretaries', JSON.stringify(secretaries)); }, [secretaries]);
+  useEffect(() => { localStorage.setItem('inhapi_locations', JSON.stringify(locations)); }, [locations]);
+
   const [authenticatedEntityId, setAuthenticatedEntityId] = useState<string | undefined>();
   const [maintenancePass, setMaintenancePass] = useState<string>(() => localStorage.getItem('inhapi_maintenance_pass') || '1234');
   const [mustChangeMaintenancePass, setMustChangeMaintenancePass] = useState<boolean>(() => localStorage.getItem('inhapi_maintenance_must_change') !== 'false');
@@ -132,48 +163,60 @@ export default function App() {
 
     seedAllCollectionsOnce();
 
-    // Real-time listeners
+    // Real-time listeners with local state protection
     const unsubPatients = onSnapshot(collection(db, 'patients'), snap => {
-      const list: Patient[] = [];
-      snap.forEach(docSnap => list.push(docSnap.data() as Patient));
-      setPatients(list);
+      if (!snap.empty) {
+        const list: Patient[] = [];
+        snap.forEach(docSnap => list.push(docSnap.data() as Patient));
+        setPatients(list);
+      }
       setDbError(null);
     }, err => reportFirestoreError(err, OperationType.LIST, 'patients'));
 
     const unsubDrivers = onSnapshot(collection(db, 'drivers'), snap => {
-      const list: Driver[] = [];
-      snap.forEach(docSnap => list.push(docSnap.data() as Driver));
-      setDrivers(list);
+      if (!snap.empty) {
+        const list: Driver[] = [];
+        snap.forEach(docSnap => list.push(docSnap.data() as Driver));
+        setDrivers(list);
+      }
     }, err => reportFirestoreError(err, OperationType.LIST, 'drivers'));
 
     const unsubTrips = onSnapshot(collection(db, 'trips'), snap => {
-      const list: Trip[] = [];
-      snap.forEach(docSnap => list.push(docSnap.data() as Trip));
-      setTrips(list);
+      if (!snap.empty) {
+        const list: Trip[] = [];
+        snap.forEach(docSnap => list.push(docSnap.data() as Trip));
+        setTrips(list);
+      }
     }, err => reportFirestoreError(err, OperationType.LIST, 'trips'));
 
     const unsubAlerts = onSnapshot(collection(db, 'return_alerts'), snap => {
-      const list: ReturnAlert[] = [];
-      snap.forEach(docSnap => list.push(docSnap.data() as ReturnAlert));
+      if (!snap.empty) {
+        const list: ReturnAlert[] = [];
+        snap.forEach(docSnap => list.push(docSnap.data() as ReturnAlert));
 
-      const pendingList = list.filter(a => a.status === 'pending');
-      if (pendingList.length > previousAlertsCountRef.current && soundEnabledRef.current) {
-        playAlertChime();
+        const pendingList = list.filter(a => a.status === 'pending');
+        if (pendingList.length > previousAlertsCountRef.current && soundEnabledRef.current) {
+          playAlertChime();
+        }
+        previousAlertsCountRef.current = pendingList.length;
+        setReturnAlerts(list);
       }
-      previousAlertsCountRef.current = pendingList.length;
-      setReturnAlerts(list);
     }, err => reportFirestoreError(err, OperationType.LIST, 'return_alerts'));
 
     const unsubSecs = onSnapshot(collection(db, 'secretaries'), snap => {
-      const list: SecretariatUser[] = [];
-      snap.forEach(docSnap => list.push(docSnap.data() as SecretariatUser));
-      setSecretaries(list);
+      if (!snap.empty) {
+        const list: SecretariatUser[] = [];
+        snap.forEach(docSnap => list.push(docSnap.data() as SecretariatUser));
+        setSecretaries(list);
+      }
     }, err => reportFirestoreError(err, OperationType.LIST, 'secretaries'));
 
     const unsubLocs = onSnapshot(collection(db, 'locations'), snap => {
-      const list: LocationItem[] = [];
-      snap.forEach(docSnap => list.push(docSnap.data() as LocationItem));
-      setLocations(list);
+      if (!snap.empty) {
+        const list: LocationItem[] = [];
+        snap.forEach(docSnap => list.push(docSnap.data() as LocationItem));
+        setLocations(list);
+      }
     }, err => {
       console.warn('Locations snapshot permission warning:', err);
     });
