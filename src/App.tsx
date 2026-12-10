@@ -218,9 +218,18 @@ export default function App() {
     }
   }, [patients]);
 
-  // CRUD operations
+  // CRUD operations with optimistic local updates
   const handleSavePatient = async (patient: Patient) => {
     const clean = sanitizeForFirestore(patient);
+    setPatients(prev => {
+      const idx = prev.findIndex(p => p.id === clean.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = clean;
+        return copy;
+      }
+      return [...prev, clean];
+    });
     try {
       await setDoc(doc(db, 'patients', clean.id), clean);
       setDbError(null);
@@ -230,6 +239,7 @@ export default function App() {
   };
 
   const handleDeletePatient = async (id: string) => {
+    setPatients(prev => prev.filter(p => p.id !== id));
     try {
       await deleteDoc(doc(db, 'patients', id));
       setDbError(null);
@@ -240,6 +250,15 @@ export default function App() {
 
   const handleSaveTrip = async (trip: Trip) => {
     const clean = sanitizeForFirestore(trip);
+    setTrips(prev => {
+      const idx = prev.findIndex(t => t.id === clean.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = clean;
+        return copy;
+      }
+      return [...prev, clean];
+    });
     try {
       await setDoc(doc(db, 'trips', clean.id), clean);
       setDbError(null);
@@ -249,6 +268,7 @@ export default function App() {
   };
 
   const handleDeleteTrip = async (id: string) => {
+    setTrips(prev => prev.filter(t => t.id !== id));
     try {
       await deleteDoc(doc(db, 'trips', id));
       setDbError(null);
@@ -259,6 +279,15 @@ export default function App() {
 
   const handleSaveDriver = async (driver: Driver) => {
     const clean = sanitizeForFirestore(driver);
+    setDrivers(prev => {
+      const idx = prev.findIndex(d => d.id === clean.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = clean;
+        return copy;
+      }
+      return [...prev, clean];
+    });
     try {
       await setDoc(doc(db, 'drivers', clean.id), clean);
       setDbError(null);
@@ -268,6 +297,7 @@ export default function App() {
   };
 
   const handleDeleteDriver = async (id: string) => {
+    setDrivers(prev => prev.filter(d => d.id !== id));
     try {
       await deleteDoc(doc(db, 'drivers', id));
       setDbError(null);
@@ -277,6 +307,7 @@ export default function App() {
   };
 
   const handleUpdateTripStatus = async (tripId: string, status: TripStatus) => {
+    setTrips(prev => prev.map(t => t.id === tripId ? { ...t, status } : t));
     try {
       await setDoc(doc(db, 'trips', tripId), { status }, { merge: true });
       setDbError(null);
@@ -286,6 +317,17 @@ export default function App() {
   };
 
   const handleSaveRoute = async (tripId: string, waypoints: Array<{ lat: number; lng: number; label: string; locationType?: string }>, destLat?: number, destLng?: number) => {
+    setTrips(prev => prev.map(t => {
+      if (t.id === tripId) {
+        return {
+          ...t,
+          routeWaypoints: waypoints,
+          destinationLat: destLat !== undefined ? destLat : t.destinationLat,
+          destinationLng: destLng !== undefined ? destLng : t.destinationLng
+        };
+      }
+      return t;
+    }));
     try {
       const updateData: any = sanitizeForFirestore({ routeWaypoints: waypoints });
       if (destLat !== undefined) updateData.destinationLat = destLat;
@@ -298,6 +340,7 @@ export default function App() {
   };
 
   const handleAcknowledgeAlert = async (alertId: string) => {
+    setReturnAlerts(prev => prev.map(a => a.id === alertId ? { ...a, status: 'acknowledged' } : a));
     try {
       await setDoc(doc(db, 'return_alerts', alertId), { status: 'acknowledged' }, { merge: true });
       setDbError(null);
@@ -309,6 +352,7 @@ export default function App() {
   const handleSubmitReturnAlert = async (alertData: Omit<ReturnAlert, 'id'>) => {
     const alertId = `alert-${Date.now()}`;
     const newAlert: ReturnAlert = sanitizeForFirestore({ ...alertData, id: alertId });
+    setReturnAlerts(prev => [...prev, newAlert]);
     try {
       await setDoc(doc(db, 'return_alerts', alertId), newAlert);
       setDbError(null);
@@ -321,6 +365,7 @@ export default function App() {
   };
 
   const handleUpdateSecretaryPassword = async (secId: string, newPass: string) => {
+    setSecretaries(prev => prev.map(s => s.id === secId ? { ...s, password: newPass, mustChangePassword: false } : s));
     try {
       await setDoc(doc(db, 'secretaries', secId), { password: newPass, mustChangePassword: false }, { merge: true });
       setDbError(null);
@@ -331,6 +376,7 @@ export default function App() {
 
   const handleAddSecretary = async (sec: SecretariatUser) => {
     const clean = sanitizeForFirestore(sec);
+    setSecretaries(prev => [...prev, clean]);
     try {
       await setDoc(doc(db, 'secretaries', clean.id), clean);
       setDbError(null);
@@ -340,6 +386,7 @@ export default function App() {
   };
 
   const handleDeleteSecretary = async (secId: string) => {
+    setSecretaries(prev => prev.filter(s => s.id !== secId));
     try {
       await deleteDoc(doc(db, 'secretaries', secId));
       setDbError(null);
@@ -356,6 +403,15 @@ export default function App() {
 
   const handleSaveLocation = async (loc: LocationItem) => {
     const cleanLoc = sanitizeForFirestore(loc);
+    setLocations(prev => {
+      const idx = prev.findIndex(l => l.id === cleanLoc.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = cleanLoc;
+        return copy;
+      }
+      return [...prev, cleanLoc];
+    });
     try {
       await setDoc(doc(db, 'locations', cleanLoc.id), cleanLoc);
       setDbError(null);
@@ -365,6 +421,7 @@ export default function App() {
   };
 
   const handleDeleteLocation = async (id: string) => {
+    setLocations(prev => prev.filter(l => l.id !== id));
     try {
       await deleteDoc(doc(db, 'locations', id));
       setDbError(null);
