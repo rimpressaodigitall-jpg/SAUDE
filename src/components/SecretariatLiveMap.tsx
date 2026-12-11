@@ -8,9 +8,10 @@ interface SecretariatLiveMapProps {
   drivers: Driver[];
   patients: Patient[];
   selectedDate: string;
+  onBack?: () => void;
 }
 
-export function SecretariatLiveMap({ trips, drivers, patients, selectedDate }: SecretariatLiveMapProps) {
+export function SecretariatLiveMap({ trips, drivers, patients, selectedDate, onBack }: SecretariatLiveMapProps) {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -162,34 +163,32 @@ export function SecretariatLiveMap({ trips, drivers, patients, selectedDate }: S
   }, [todayTrips, drivers, patients, selectedDate, isFullscreen, mapStyle]);
 
   return (
-    <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div>
-          <h3 className="font-bold text-slate-800 text-sm sm:text-base flex items-center gap-2">
-            🗺️ Rastreamento de Veículos em Tempo Real (Secretaria de Saúde)
-          </h3>
-          <p className="text-xs text-slate-500">Visualização ao vivo com ícones específicos por tipo de veículo e locais.</p>
-        </div>
+    <div className="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-200 space-y-3">
+      <div className="flex items-center justify-between gap-2 w-full">
+        <h3 className="font-bold text-slate-800 text-sm sm:text-base flex items-center gap-1.5 truncate">
+          <span>🗺️</span> <span>Rastreamento ao Vivo</span>
+        </h3>
+        {onBack && (
+          <button
+            onClick={onBack}
+            className="bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold shadow flex items-center gap-1 shrink-0"
+            title="Voltar para Fila de Viagens"
+          >
+            <span>⬅️ Voltar</span>
+          </button>
+        )}
       </div>
 
-      {/* Active Drivers Telemetry Legend */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-1 scrollbar-none">
         {drivers.map(drv => {
           const activeTrip = todayTrips.find(t => t.driverId === drv.id && t.status !== 'completed');
           const emoji = getVehicleEmoji(drv.vehicle);
           return (
-            <div key={drv.id} className="bg-slate-50 border border-slate-200 p-3 rounded-xl text-xs space-y-1">
-              <div className="flex items-center justify-between font-bold text-slate-800">
-                <span className="truncate flex items-center gap-1.5">
-                  <span>{emoji}</span> {drv.name}
-                </span>
-                <span className={`w-2 h-2 rounded-full ${drv.currentLat ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`}></span>
-              </div>
-              <p className="text-[11px] text-slate-500 truncate">{drv.vehicle} ({drv.licensePlate})</p>
-              <p className="text-[11px] font-semibold text-blue-900 truncate">
-                Destino: {activeTrip ? activeTrip.destination : 'Aguardando escala'}
-              </p>
-            </div>
+            <span key={drv.id} className="inline-flex items-center gap-1 bg-slate-100 text-slate-800 text-[10px] font-semibold px-2 py-0.5 rounded-lg border border-slate-200 shrink-0">
+              <span className={`w-1.5 h-1.5 rounded-full ${drv.currentLat ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`}></span>
+              <span>{emoji} {drv.name}:</span>
+              <span className="text-blue-800 font-bold">{activeTrip ? activeTrip.destination : 'Aguardando'}</span>
+            </span>
           );
         })}
       </div>

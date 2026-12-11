@@ -563,24 +563,6 @@ export default function App() {
           />
         ) : (
           <>
-            <div className="max-w-7xl mx-auto px-4 pt-4 flex flex-wrap items-center justify-end gap-2.5">
-              {currentRole === 'driver' && (
-                <button
-                  onClick={() => {
-                    window.dispatchEvent(new CustomEvent('inhapi_driver_goto_trips'));
-                  }}
-                  className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-md transition-all flex items-center justify-center gap-2"
-                >
-                  <span>⬅️ Voltar para Fila de Viagens</span>
-                </button>
-              )}
-              <button
-                onClick={() => setIsAuthenticated(false)}
-                className="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-md transition-all flex items-center justify-center gap-2"
-              >
-                <span>🔐 Sair / Trocar Perfil</span>
-              </button>
-            </div>
 
             {currentRole === 'secretary' && (
               <SecretariatPortal

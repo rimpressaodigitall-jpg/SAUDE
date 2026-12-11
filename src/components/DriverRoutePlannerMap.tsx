@@ -43,6 +43,43 @@ export function DriverRoutePlannerMap({ trip, driver, patients, locations, onSav
   const [locationName, setLocationName] = useState('');
   const [locationType, setLocationType] = useState('Hospital');
 
+  const getOptimizedWaypoints = (currentWaypoints: Array<{ lat: number; lng: number; label: string; locationType?: string }>) => {
+    if (currentWaypoints.length < 2) return currentWaypoints;
+    const start = currentWaypoints[0];
+    const finalReturn = includeReturn ? (currentWaypoints[currentWaypoints.length - 1] || start) : null;
+    const existingApoio = currentWaypoints.find(w => w.label.toLowerCase().includes('apoio') || w.locationType === 'Ponto de Apoio');
+    const apoio = existingApoio || { lat: -9.5715, lng: -36.7820, label: 'Ponto de Apoio (Base TFD)', locationType: 'Ponto de Apoio' };
+
+    const destinations = currentWaypoints.filter((w, idx) => idx !== 0 && idx !== currentWaypoints.length - 1 && !w.label.toLowerCase().includes('apoio'));
+
+    const optimizedMiddle = [];
+    let current = apoio;
+    let remaining = [...destinations];
+
+    while (remaining.length > 0) {
+      let nearestIdx = 0;
+      let minDist = Infinity;
+      remaining.forEach((wp, idx) => {
+        const dist = Math.hypot(wp.lat - current.lat, wp.lng - current.lng);
+        if (dist < minDist) {
+          minDist = dist;
+          nearestIdx = idx;
+        }
+      });
+      current = remaining[nearestIdx];
+      optimizedMiddle.push(current);
+      remaining.splice(nearestIdx, 1);
+    }
+
+    let optimized = [start, apoio, ...optimizedMiddle];
+    if (includeReturn) {
+      const returnApoio = { ...apoio, label: 'Retorno ao Ponto de Apoio' };
+      optimized.push(returnApoio);
+      optimized.push(finalReturn || start);
+    }
+    return optimized;
+  };
+
   // Fetch OSRM multi-leg road route geometry with distinct segment colors
   useEffect(() => {
     let isMounted = true;
@@ -111,39 +148,7 @@ export function DriverRoutePlannerMap({ trip, driver, patients, locations, onSav
       alert('Adicione pelo menos a saída e o destino para finalizar.');
       return;
     }
-    const start = waypoints[0];
-    const finalReturn = includeReturn ? (waypoints[waypoints.length - 1] || start) : null;
-    const existingApoio = waypoints.find(w => w.label.toLowerCase().includes('apoio') || w.locationType === 'Ponto de Apoio');
-    const apoio = existingApoio || { lat: -9.5715, lng: -36.7820, label: 'Ponto de Apoio (Base TFD)', locationType: 'Ponto de Apoio' };
-
-    const destinations = waypoints.filter((w, idx) => idx !== 0 && idx !== waypoints.length - 1 && !w.label.toLowerCase().includes('apoio'));
-
-    const optimizedMiddle = [];
-    let current = apoio;
-    let remaining = [...destinations];
-
-    while (remaining.length > 0) {
-      let nearestIdx = 0;
-      let minDist = Infinity;
-      remaining.forEach((wp, idx) => {
-        const dist = Math.hypot(wp.lat - current.lat, wp.lng - current.lng);
-        if (dist < minDist) {
-          minDist = dist;
-          nearestIdx = idx;
-        }
-      });
-      current = remaining[nearestIdx];
-      optimizedMiddle.push(current);
-      remaining.splice(nearestIdx, 1);
-    }
-
-    let optimized = [start, apoio, ...optimizedMiddle];
-    if (includeReturn) {
-      const returnApoio = { ...apoio, label: 'Retorno ao Ponto de Apoio' };
-      optimized.push(returnApoio);
-      optimized.push(finalReturn || start);
-    }
-
+    const optimized = getOptimizedWaypoints(waypoints);
     setWaypoints(optimized);
     const dest = optimized[optimized.length - 1];
     onSaveRoute(trip.id, optimized, dest?.lat, dest?.lng);
@@ -272,18 +277,19 @@ export function DriverRoutePlannerMap({ trip, driver, patients, locations, onSav
             </div>
           `);
 
-        // Clicking marker directly or via popup button instantly adds to route
+        // Clicking marker directly or via popup button instantly adds and auto-optimizes route
         const addLocationToRoute = () => {
           setWaypoints(prev => {
             if (prev.some(w => Math.abs(w.lat - loc.lat!) < 0.0001 && Math.abs(w.lng - loc.lng!) < 0.0001)) {
               alert(`O local "${loc.name}" já está na rota.`);
               return prev;
             }
-            return [...prev, { lat: loc.lat!, lng: loc.lng!, label: loc.name, locationType: loc.type }];
+            const updated = [...prev, { lat: loc.lat!, lng: loc.lng!, label: loc.name, locationType: loc.type }];
+            return getOptimizedWaypoints(updated);
           });
           setHighlightList(true);
           setTimeout(() => setHighlightList(false), 2500);
-          alert(`⭐ "${loc.name}" adicionado à rota otimizada!`);
+          alert(`⭐ "${loc.name}" adicionado e rota otimizada com sucesso!`);
           map.closePopup();
         };
 
@@ -328,11 +334,14 @@ export function DriverRoutePlannerMap({ trip, driver, patients, locations, onSav
     if (pendingLat === null || pendingLng === null) return;
     const label = locationName.trim() || 'Novo Local';
     const newWp = { lat: pendingLat, lng: pendingLng, label, locationType };
-    setWaypoints(prev => [...prev, newWp]);
+    setWaypoints(prev => {
+      const updated = [...prev, newWp];
+      return getOptimizedWaypoints(updated);
+    });
     setHighlightList(true);
     setTimeout(() => setHighlightList(false), 2500);
     setIsModalOpen(false);
-    alert(`📍 Local "${label}" adicionado à rota com sucesso!`);
+    alert(`📍 Local "${label}" adicionado e rota otimizada com sucesso!`);
   };
 
   const handleOpenGoogleMaps = () => {
@@ -495,16 +504,20 @@ export function DriverRoutePlannerMap({ trip, driver, patients, locations, onSav
                     </div>
 
                     <button
+                      type="button"
                       onClick={() => {
                         if (loc.lat === undefined || loc.lng === undefined) return;
                         if (isSelected) {
                           alert(`O local "${loc.name}" já está na rota.`);
                           return;
                         }
-                        setWaypoints(prev => [...prev, { lat: loc.lat!, lng: loc.lng!, label: loc.name, locationType: loc.type }]);
+                        setWaypoints(prev => {
+                          const updated = [...prev, { lat: loc.lat!, lng: loc.lng!, label: loc.name, locationType: loc.type }];
+                          return getOptimizedWaypoints(updated);
+                        });
                         setHighlightList(true);
                         setTimeout(() => setHighlightList(false), 2500);
-                        alert(`⭐ "${loc.name}" adicionado à rota otimizada!`);
+                        alert(`⭐ "${loc.name}" adicionado e rota otimizada com sucesso!`);
                       }}
                       disabled={isSelected}
                       className={`px-3 py-2 rounded-xl text-xs font-bold shrink-0 shadow transition-all ${

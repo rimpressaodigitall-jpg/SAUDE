@@ -135,20 +135,12 @@ export function DriverPortal({
   if (isMapActive) {
     return (
       <div className="max-w-7xl mx-auto px-2 sm:px-4 py-3 sm:py-5 space-y-4 font-['Inter',sans-serif]">
-        <div className="bg-slate-900 text-white p-3.5 rounded-2xl flex items-center justify-between shadow-md">
-          <button
-            onClick={() => setActiveTab('trips')}
-            className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow"
-          >
-            <span>⬅️ Voltar para Fila de Viagens</span>
-          </button>
-          <span className="font-bold text-xs sm:text-sm text-emerald-400">🗺️ Mapa Geral TFD (Modelo Secretaria)</span>
-        </div>
         <SecretariatLiveMap
           trips={trips}
           drivers={drivers}
           patients={patients}
           selectedDate={dateFilter}
+          onBack={() => setActiveTab('trips')}
         />
       </div>
     );
@@ -158,26 +150,7 @@ export function DriverPortal({
   return (
     <div className="max-w-7xl mx-auto px-2 sm:px-4 py-3 sm:py-5 space-y-4 font-['Inter',sans-serif]">
       
-      {/* Top Action Bar per Tab */}
-      {activeTab === 'trips' ? (
-        <div className="flex justify-end">
-          <button
-            onClick={onLogout}
-            className="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-2"
-          >
-            <span>🔐 Sair / Trocar Perfil</span>
-          </button>
-        </div>
-      ) : (
-        <div className="flex justify-between items-center bg-slate-900 text-white p-3.5 rounded-2xl shadow-md">
-          <button
-            onClick={() => setActiveTab('trips')}
-            className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-2"
-          >
-            <span>⬅️ Voltar para Fila de Viagens</span>
-          </button>
-        </div>
-      )}
+
 
       {/* Driver Select & Shift Bar (Optimized for small mobile) */}
       <div className="bg-gradient-to-r from-amber-500 to-orange-600 text-slate-900 rounded-2xl p-3.5 shadow-md flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -279,21 +252,13 @@ export function DriverPortal({
       {/* TAB: LOCATIONS MANAGEMENT */}
       {activeTab === 'locations' && (
         <div className="space-y-3">
-          <div className="bg-slate-900 text-white p-3 rounded-xl flex items-center justify-between shadow">
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setActiveTab('trips')}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 shadow"
-              >
-                <span>⬅️ Voltar</span>
-              </button>
-              <span className="font-bold text-xs sm:text-sm">📍 Gestão de Localidades Avulsas</span>
-            </div>
+          <div className="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+            <span className="font-bold text-slate-900 text-sm">📍 Gestão de Localidades Avulsas</span>
             <button
               onClick={() => { setLocationToEdit(null); setIsLocationModalOpen(true); }}
-              className="bg-amber-500 hover:bg-amber-600 text-slate-900 px-3.5 py-1.5 rounded-xl text-xs font-bold shadow flex items-center gap-1.5"
+              className="bg-amber-500 hover:bg-amber-600 text-slate-900 px-3.5 py-2 rounded-xl text-xs font-bold shadow flex items-center gap-1.5"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-4 h-4" />
               <span>Nova Localidade</span>
             </button>
           </div>
