@@ -20,6 +20,7 @@ import { MaintenancePortal } from './components/MaintenancePortal';
 import { AuthGate } from './components/AuthGate';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { playAlertChime } from './utils/audio';
+import { Volume2, VolumeX } from 'lucide-react';
 
 const INITIAL_LOCATIONS: LocationItem[] = [
   { id: 'loc-1', name: 'Inhapi - Sede (SMS)', type: 'Partida', address: 'Centro, Inhapi - AL', lat: -9.3245, lng: -37.7680 },
@@ -28,15 +29,8 @@ const INITIAL_LOCATIONS: LocationItem[] = [
 ];
 
 export default function App() {
-  const [currentRole, setCurrentRole] = useState<UserRole>(() => {
-    return (localStorage.getItem('inhapi_current_role') as UserRole) || 'secretary';
-  });
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    return localStorage.getItem('inhapi_is_authenticated') === 'true';
-  });
-  const [authenticatedEntityId, setAuthenticatedEntityId] = useState<string | undefined>(() => {
-    return localStorage.getItem('inhapi_auth_entity_id') || undefined;
-  });
+  const [currentRole, setCurrentRole] = useState<UserRole>('secretary');
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [activeSecretaryId, setActiveSecretaryId] = useState<string>(INITIAL_SECRETARIES[0].id);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [isFirebaseConnected, setIsFirebaseConnected] = useState<boolean>(true);
@@ -86,7 +80,7 @@ export default function App() {
   useEffect(() => { localStorage.setItem('inhapi_secretaries', JSON.stringify(secretaries)); }, [secretaries]);
   useEffect(() => { localStorage.setItem('inhapi_locations', JSON.stringify(locations)); }, [locations]);
 
-
+  const [authenticatedEntityId, setAuthenticatedEntityId] = useState<string | undefined>();
   const [maintenancePass, setMaintenancePass] = useState<string>(() => localStorage.getItem('inhapi_maintenance_pass') || '1234');
   const [mustChangeMaintenancePass, setMustChangeMaintenancePass] = useState<boolean>(() => localStorage.getItem('inhapi_maintenance_must_change') !== 'false');
 
@@ -172,46 +166,58 @@ export default function App() {
 
     // Real-time listeners with local state protection
     const unsubPatients = onSnapshot(collection(db, 'patients'), snap => {
-      const list: Patient[] = [];
-      snap.forEach(docSnap => list.push(docSnap.data() as Patient));
-      setPatients(list);
+      if (!snap.empty) {
+        const list: Patient[] = [];
+        snap.forEach(docSnap => list.push(docSnap.data() as Patient));
+        setPatients(list);
+      }
       setDbError(null);
     }, err => reportFirestoreError(err, OperationType.LIST, 'patients'));
 
     const unsubDrivers = onSnapshot(collection(db, 'drivers'), snap => {
-      const list: Driver[] = [];
-      snap.forEach(docSnap => list.push(docSnap.data() as Driver));
-      setDrivers(list);
+      if (!snap.empty) {
+        const list: Driver[] = [];
+        snap.forEach(docSnap => list.push(docSnap.data() as Driver));
+        setDrivers(list);
+      }
     }, err => reportFirestoreError(err, OperationType.LIST, 'drivers'));
 
     const unsubTrips = onSnapshot(collection(db, 'trips'), snap => {
-      const list: Trip[] = [];
-      snap.forEach(docSnap => list.push(docSnap.data() as Trip));
-      setTrips(list);
+      if (!snap.empty) {
+        const list: Trip[] = [];
+        snap.forEach(docSnap => list.push(docSnap.data() as Trip));
+        setTrips(list);
+      }
     }, err => reportFirestoreError(err, OperationType.LIST, 'trips'));
 
     const unsubAlerts = onSnapshot(collection(db, 'return_alerts'), snap => {
-      const list: ReturnAlert[] = [];
-      snap.forEach(docSnap => list.push(docSnap.data() as ReturnAlert));
+      if (!snap.empty) {
+        const list: ReturnAlert[] = [];
+        snap.forEach(docSnap => list.push(docSnap.data() as ReturnAlert));
 
-      const pendingList = list.filter(a => a.status === 'pending');
-      if (pendingList.length > previousAlertsCountRef.current && soundEnabledRef.current) {
-        playAlertChime();
+        const pendingList = list.filter(a => a.status === 'pending');
+        if (pendingList.length > previousAlertsCountRef.current && soundEnabledRef.current) {
+          playAlertChime();
+        }
+        previousAlertsCountRef.current = pendingList.length;
+        setReturnAlerts(list);
       }
-      previousAlertsCountRef.current = pendingList.length;
-      setReturnAlerts(list);
     }, err => reportFirestoreError(err, OperationType.LIST, 'return_alerts'));
 
     const unsubSecs = onSnapshot(collection(db, 'secretaries'), snap => {
-      const list: SecretariatUser[] = [];
-      snap.forEach(docSnap => list.push(docSnap.data() as SecretariatUser));
-      setSecretaries(list);
+      if (!snap.empty) {
+        const list: SecretariatUser[] = [];
+        snap.forEach(docSnap => list.push(docSnap.data() as SecretariatUser));
+        setSecretaries(list);
+      }
     }, err => reportFirestoreError(err, OperationType.LIST, 'secretaries'));
 
     const unsubLocs = onSnapshot(collection(db, 'locations'), snap => {
-      const list: LocationItem[] = [];
-      snap.forEach(docSnap => list.push(docSnap.data() as LocationItem));
-      setLocations(list);
+      if (!snap.empty) {
+        const list: LocationItem[] = [];
+        snap.forEach(docSnap => list.push(docSnap.data() as LocationItem));
+        setLocations(list);
+      }
     }, err => {
       console.warn('Locations snapshot permission warning:', err);
     });
@@ -470,14 +476,6 @@ export default function App() {
 
   const pendingAlertsCount = returnAlerts.filter(a => a.status === 'pending').length;
 
-  const handleLogout = () => {
-    setIsAuthenticated(false);
-    setAuthenticatedEntityId(undefined);
-    localStorage.removeItem('inhapi_is_authenticated');
-    localStorage.removeItem('inhapi_current_role');
-    localStorage.removeItem('inhapi_auth_entity_id');
-  };
-
   return (
     <div className={`min-h-screen flex flex-col font-['Inter',sans-serif] ${!isAuthenticated ? 'bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 text-white' : 'bg-slate-100'}`}>
       
@@ -493,7 +491,6 @@ export default function App() {
         soundEnabled={soundEnabled}
         setSoundEnabled={setSoundEnabled}
         pendingAlertsCount={pendingAlertsCount}
-        onLogout={handleLogout}
       />
 
       {/* Main Content Portal / Auth Gate */}
@@ -535,22 +532,34 @@ export default function App() {
             mustChangeMaintenancePassword={mustChangeMaintenancePass}
             onLoginSuccess={(role, entityId) => {
               setCurrentRole(role);
-              setIsAuthenticated(true);
-              localStorage.setItem('inhapi_current_role', role);
-              localStorage.setItem('inhapi_is_authenticated', 'true');
-              if (entityId) {
-                setAuthenticatedEntityId(entityId);
-                localStorage.setItem('inhapi_auth_entity_id', entityId);
-              } else {
-                setAuthenticatedEntityId(undefined);
-                localStorage.removeItem('inhapi_auth_entity_id');
-              }
+              if (entityId) setAuthenticatedEntityId(entityId);
               if (role === 'secretary' && entityId) setActiveSecretaryId(entityId);
+              setIsAuthenticated(true);
             }}
             onUpdateSecretaryPassword={handleUpdateSecretaryPassword}
           />
         ) : (
           <>
+            <div className="max-w-7xl mx-auto px-4 pt-4 flex justify-end gap-2">
+              <button
+                onClick={() => setSoundEnabled(!soundEnabled)}
+                title={soundEnabled ? 'Som de alertas ativado' : 'Som de alertas silenciado'}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-sm border flex items-center gap-1.5 ${
+                  soundEnabled
+                    ? 'bg-emerald-600/20 border-emerald-500/40 text-emerald-800'
+                    : 'bg-slate-200 border-slate-300 text-slate-700'
+                }`}
+              >
+                {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                <span>{soundEnabled ? 'Som Ativado' : 'Som Silenciado'}</span>
+              </button>
+              <button
+                onClick={() => setIsAuthenticated(false)}
+                className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-sm"
+              >
+                🔐 Sair / Trocar Perfil
+              </button>
+            </div>
 
             {currentRole === 'secretary' && (
               <SecretariatPortal
@@ -585,7 +594,6 @@ export default function App() {
                 onSaveRoute={handleSaveRoute}
                 onSaveLocation={handleSaveLocation}
                 onDeleteLocation={handleDeleteLocation}
-                onLogout={handleLogout}
               />
             )}
 
