@@ -172,58 +172,46 @@ export default function App() {
 
     // Real-time listeners with local state protection
     const unsubPatients = onSnapshot(collection(db, 'patients'), snap => {
-      if (!snap.empty) {
-        const list: Patient[] = [];
-        snap.forEach(docSnap => list.push(docSnap.data() as Patient));
-        setPatients(list);
-      }
+      const list: Patient[] = [];
+      snap.forEach(docSnap => list.push(docSnap.data() as Patient));
+      setPatients(list);
       setDbError(null);
     }, err => reportFirestoreError(err, OperationType.LIST, 'patients'));
 
     const unsubDrivers = onSnapshot(collection(db, 'drivers'), snap => {
-      if (!snap.empty) {
-        const list: Driver[] = [];
-        snap.forEach(docSnap => list.push(docSnap.data() as Driver));
-        setDrivers(list);
-      }
+      const list: Driver[] = [];
+      snap.forEach(docSnap => list.push(docSnap.data() as Driver));
+      setDrivers(list);
     }, err => reportFirestoreError(err, OperationType.LIST, 'drivers'));
 
     const unsubTrips = onSnapshot(collection(db, 'trips'), snap => {
-      if (!snap.empty) {
-        const list: Trip[] = [];
-        snap.forEach(docSnap => list.push(docSnap.data() as Trip));
-        setTrips(list);
-      }
+      const list: Trip[] = [];
+      snap.forEach(docSnap => list.push(docSnap.data() as Trip));
+      setTrips(list);
     }, err => reportFirestoreError(err, OperationType.LIST, 'trips'));
 
     const unsubAlerts = onSnapshot(collection(db, 'return_alerts'), snap => {
-      if (!snap.empty) {
-        const list: ReturnAlert[] = [];
-        snap.forEach(docSnap => list.push(docSnap.data() as ReturnAlert));
+      const list: ReturnAlert[] = [];
+      snap.forEach(docSnap => list.push(docSnap.data() as ReturnAlert));
 
-        const pendingList = list.filter(a => a.status === 'pending');
-        if (pendingList.length > previousAlertsCountRef.current && soundEnabledRef.current) {
-          playAlertChime();
-        }
-        previousAlertsCountRef.current = pendingList.length;
-        setReturnAlerts(list);
+      const pendingList = list.filter(a => a.status === 'pending');
+      if (pendingList.length > previousAlertsCountRef.current && soundEnabledRef.current) {
+        playAlertChime();
       }
+      previousAlertsCountRef.current = pendingList.length;
+      setReturnAlerts(list);
     }, err => reportFirestoreError(err, OperationType.LIST, 'return_alerts'));
 
     const unsubSecs = onSnapshot(collection(db, 'secretaries'), snap => {
-      if (!snap.empty) {
-        const list: SecretariatUser[] = [];
-        snap.forEach(docSnap => list.push(docSnap.data() as SecretariatUser));
-        setSecretaries(list);
-      }
+      const list: SecretariatUser[] = [];
+      snap.forEach(docSnap => list.push(docSnap.data() as SecretariatUser));
+      setSecretaries(list);
     }, err => reportFirestoreError(err, OperationType.LIST, 'secretaries'));
 
     const unsubLocs = onSnapshot(collection(db, 'locations'), snap => {
-      if (!snap.empty) {
-        const list: LocationItem[] = [];
-        snap.forEach(docSnap => list.push(docSnap.data() as LocationItem));
-        setLocations(list);
-      }
+      const list: LocationItem[] = [];
+      snap.forEach(docSnap => list.push(docSnap.data() as LocationItem));
+      setLocations(list);
     }, err => {
       console.warn('Locations snapshot permission warning:', err);
     });
