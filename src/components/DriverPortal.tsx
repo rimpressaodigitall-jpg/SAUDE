@@ -19,6 +19,7 @@ interface DriverPortalProps {
   onSaveRoute: (tripId: string, waypoints: Array<{ lat: number; lng: number; label: string }>, destLat?: number, destLng?: number) => void;
   onSaveLocation: (loc: LocationItem) => void;
   onDeleteLocation: (id: string) => void;
+  onLogout?: () => void;
 }
 
 export function DriverPortal({
@@ -30,13 +31,20 @@ export function DriverPortal({
   onUpdateTripStatus,
   onSaveRoute,
   onSaveLocation,
-  onDeleteLocation
+  onDeleteLocation,
+  onLogout
 }: DriverPortalProps) {
   const [selectedDriverId, setSelectedDriverId] = useState<string>(drivers[0]?.id || '');
   const [dateFilter, setDateFilter] = useState<string>(new Date().toISOString().split('T')[0]);
   const [planningTripId, setPlanningTripId] = useState<string | null>(null);
   const [updatingGps, setUpdatingGps] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'trips' | 'map' | 'locations'>('trips');
+
+  useEffect(() => {
+    const handleGotoTrips = () => setActiveTab('trips');
+    window.addEventListener('inhapi_driver_goto_trips', handleGotoTrips);
+    return () => window.removeEventListener('inhapi_driver_goto_trips', handleGotoTrips);
+  }, []);
 
   // Standalone location modal state
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
@@ -150,6 +158,27 @@ export function DriverPortal({
   return (
     <div className="max-w-7xl mx-auto px-2 sm:px-4 py-3 sm:py-5 space-y-4 font-['Inter',sans-serif]">
       
+      {/* Top Action Bar per Tab */}
+      {activeTab === 'trips' ? (
+        <div className="flex justify-end">
+          <button
+            onClick={onLogout}
+            className="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-2"
+          >
+            <span>🔐 Sair / Trocar Perfil</span>
+          </button>
+        </div>
+      ) : (
+        <div className="flex justify-between items-center bg-slate-900 text-white p-3.5 rounded-2xl shadow-md">
+          <button
+            onClick={() => setActiveTab('trips')}
+            className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-2"
+          >
+            <span>⬅️ Voltar para Fila de Viagens</span>
+          </button>
+        </div>
+      )}
+
       {/* Driver Select & Shift Bar (Optimized for small mobile) */}
       <div className="bg-gradient-to-r from-amber-500 to-orange-600 text-slate-900 rounded-2xl p-3.5 shadow-md flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -210,17 +239,7 @@ export function DriverPortal({
         </div>
       )}
 
-      {/* Universal Back Button when in sub-tab */}
-      {activeTab !== 'trips' && (
-        <div className="bg-slate-900 text-white p-3.5 rounded-2xl flex items-center justify-between shadow-md">
-          <button
-            onClick={() => setActiveTab('trips')}
-            className="bg-amber-600 hover:bg-amber-700 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow"
-          >
-            <span>⬅️ Voltar para Fila de Viagens</span>
-          </button>
-        </div>
-      )}
+
 
       {/* Driver Navigation Tabs */}
       <div className="grid grid-cols-3 gap-1.5 w-full">

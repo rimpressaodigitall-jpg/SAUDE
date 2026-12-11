@@ -170,13 +170,6 @@ export function SecretariatLiveMap({ trips, drivers, patients, selectedDate }: S
           </h3>
           <p className="text-xs text-slate-500">Visualização ao vivo com ícones específicos por tipo de veículo e locais.</p>
         </div>
-        <button
-          onClick={() => setIsFullscreen(true)}
-          className="bg-blue-900 hover:bg-blue-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow flex items-center gap-1.5"
-        >
-          <Maximize2 className="w-3.5 h-3.5" />
-          <span>Mapa Tela Cheia</span>
-        </button>
       </div>
 
       {/* Active Drivers Telemetry Legend */}

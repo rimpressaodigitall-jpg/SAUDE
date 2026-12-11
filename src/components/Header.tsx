@@ -1,4 +1,4 @@
-import { Users, Truck, Wrench, Volume2, VolumeX, Shield, HeartPulse } from 'lucide-react';
+import { Users, Truck, Wrench, Volume2, VolumeX, Shield, HeartPulse, LogOut } from 'lucide-react';
 import { UserRole, SecretariatUser, Driver, Patient } from '../types';
 
 interface HeaderProps {
@@ -12,6 +12,7 @@ interface HeaderProps {
   soundEnabled: boolean;
   setSoundEnabled: (enabled: boolean) => void;
   pendingAlertsCount: number;
+  onLogout: () => void;
 }
 
 export function Header({
@@ -24,6 +25,7 @@ export function Header({
   authenticatedEntityId,
   soundEnabled,
   setSoundEnabled,
+  onLogout,
 }: HeaderProps) {
   const currentSec = secretaries.find(s => s.id === activeSecretaryId) || secretaries[0];
   const currentDriver = drivers.find(d => d.id === authenticatedEntityId);
@@ -107,6 +109,17 @@ export function Header({
             {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>
 
+          {isAuthenticated && (
+            <button
+              onClick={onLogout}
+              className="bg-red-600 hover:bg-red-700 text-white px-3.5 py-2.5 rounded-xl text-xs font-bold shadow flex items-center gap-1.5 transition-all"
+              title="Sair da conta"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Sair da Conta</span>
+            </button>
+          )}
+
         </div>
 
         {/* Mobile assigned badge row */}
@@ -115,6 +128,16 @@ export function Header({
             {roleInfo.icon}
             <span className="truncate">{roleInfo.name}</span>
           </div>
+          {isAuthenticated && (
+            <button
+              onClick={onLogout}
+              className="bg-red-600 hover:bg-red-700 text-white px-2.5 py-1 rounded-md text-[10px] font-bold shadow flex items-center gap-1"
+              title="Sair da conta"
+            >
+              <LogOut className="w-3 h-3" />
+              <span>Sair</span>
+            </button>
+          )}
         </div>
 
       </div>

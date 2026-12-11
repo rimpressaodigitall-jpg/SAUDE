@@ -28,8 +28,15 @@ const INITIAL_LOCATIONS: LocationItem[] = [
 ];
 
 export default function App() {
-  const [currentRole, setCurrentRole] = useState<UserRole>('secretary');
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [currentRole, setCurrentRole] = useState<UserRole>(() => {
+    return (localStorage.getItem('inhapi_current_role') as UserRole) || 'secretary';
+  });
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    return localStorage.getItem('inhapi_is_authenticated') === 'true';
+  });
+  const [authenticatedEntityId, setAuthenticatedEntityId] = useState<string | undefined>(() => {
+    return localStorage.getItem('inhapi_auth_entity_id') || undefined;
+  });
   const [activeSecretaryId, setActiveSecretaryId] = useState<string>(INITIAL_SECRETARIES[0].id);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [isFirebaseConnected, setIsFirebaseConnected] = useState<boolean>(true);
@@ -79,7 +86,7 @@ export default function App() {
   useEffect(() => { localStorage.setItem('inhapi_secretaries', JSON.stringify(secretaries)); }, [secretaries]);
   useEffect(() => { localStorage.setItem('inhapi_locations', JSON.stringify(locations)); }, [locations]);
 
-  const [authenticatedEntityId, setAuthenticatedEntityId] = useState<string | undefined>();
+
   const [maintenancePass, setMaintenancePass] = useState<string>(() => localStorage.getItem('inhapi_maintenance_pass') || '1234');
   const [mustChangeMaintenancePass, setMustChangeMaintenancePass] = useState<boolean>(() => localStorage.getItem('inhapi_maintenance_must_change') !== 'false');
 
@@ -475,6 +482,14 @@ export default function App() {
 
   const pendingAlertsCount = returnAlerts.filter(a => a.status === 'pending').length;
 
+  const handleLogout = () => {
+    setIsAuthenticated(false);
+    setAuthenticatedEntityId(undefined);
+    localStorage.removeItem('inhapi_is_authenticated');
+    localStorage.removeItem('inhapi_current_role');
+    localStorage.removeItem('inhapi_auth_entity_id');
+  };
+
   return (
     <div className={`min-h-screen flex flex-col font-['Inter',sans-serif] ${!isAuthenticated ? 'bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 text-white' : 'bg-slate-100'}`}>
       
@@ -490,6 +505,7 @@ export default function App() {
         soundEnabled={soundEnabled}
         setSoundEnabled={setSoundEnabled}
         pendingAlertsCount={pendingAlertsCount}
+        onLogout={handleLogout}
       />
 
       {/* Main Content Portal / Auth Gate */}
@@ -531,20 +547,38 @@ export default function App() {
             mustChangeMaintenancePassword={mustChangeMaintenancePass}
             onLoginSuccess={(role, entityId) => {
               setCurrentRole(role);
-              if (entityId) setAuthenticatedEntityId(entityId);
-              if (role === 'secretary' && entityId) setActiveSecretaryId(entityId);
               setIsAuthenticated(true);
+              localStorage.setItem('inhapi_current_role', role);
+              localStorage.setItem('inhapi_is_authenticated', 'true');
+              if (entityId) {
+                setAuthenticatedEntityId(entityId);
+                localStorage.setItem('inhapi_auth_entity_id', entityId);
+              } else {
+                setAuthenticatedEntityId(undefined);
+                localStorage.removeItem('inhapi_auth_entity_id');
+              }
+              if (role === 'secretary' && entityId) setActiveSecretaryId(entityId);
             }}
             onUpdateSecretaryPassword={handleUpdateSecretaryPassword}
           />
         ) : (
           <>
-            <div className="max-w-7xl mx-auto px-4 pt-4 flex justify-end">
+            <div className="max-w-7xl mx-auto px-4 pt-4 flex flex-wrap items-center justify-end gap-2.5">
+              {currentRole === 'driver' && (
+                <button
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent('inhapi_driver_goto_trips'));
+                  }}
+                  className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-md transition-all flex items-center justify-center gap-2"
+                >
+                  <span>⬅️ Voltar para Fila de Viagens</span>
+                </button>
+              )}
               <button
                 onClick={() => setIsAuthenticated(false)}
-                className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-sm"
+                className="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-md transition-all flex items-center justify-center gap-2"
               >
-                🔐 Sair / Trocar Perfil
+                <span>🔐 Sair / Trocar Perfil</span>
               </button>
             </div>
 
@@ -581,6 +615,7 @@ export default function App() {
                 onSaveRoute={handleSaveRoute}
                 onSaveLocation={handleSaveLocation}
                 onDeleteLocation={handleDeleteLocation}
+                onLogout={handleLogout}
               />
             )}
 
